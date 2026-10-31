@@ -1,0 +1,56 @@
+
+Demo B - Intake to CRM (40 synthetic leads, real n8n, mock CRM)
+#   CHECK                                                                                RESULT
+1   01 created lead1@example.test                                                        PASS
+2   02 created lead2@example.test                                                        PASS
+3   03 created lead3@example.test                                                        PASS
+4   04 created lead4@example.test                                                        PASS
+5   05 created lead5@example.test                                                        PASS
+6   06 created lead6@example.test                                                        PASS
+7   07 created lead7@example.test                                                        PASS
+8   08 created lead8@example.test                                                        PASS
+9   09 created lead9@example.test                                                        PASS
+10  10 created lead10@example.test                                                       PASS
+11  11 duplicate of #7 lead7@example.test                                                FAIL  http 201 != 200; status created != duplicate; duplicate reached the CRM (1 calls)
+12  12 duplicate of #5 LEAD5@Example.TEST                                                FAIL  http 201 != 200; status created != duplicate; duplicate reached the CRM (1 calls)
+13  13 created flaky2a@example.test                                                      PASS
+14  14 created lead11@example.test                                                       PASS
+15  15 created lead12@example.test                                                       PASS
+16  16 created lead13@example.test                                                       PASS
+17  17 created lead14@example.test                                                       PASS
+18  18 created lead15@example.test                                                       PASS
+19  19 created lead16@example.test                                                       PASS
+20  20 created lead17@example.test                                                       PASS
+21  21 created lead18@example.test                                                       PASS
+22  22 duplicate of #9 lead9@example.test                                                FAIL  http 201 != 200; status created != duplicate; duplicate reached the CRM (1 calls)
+23  23 rejected (no email)                                                               PASS
+24  24 dead_lettered down1@example.test                                                  PASS
+25  25 created lead19@example.test                                                       PASS
+26  26 created lead20@example.test                                                       PASS
+27  27 created lead21@example.test                                                       PASS
+28  28 created lead22@example.test                                                       PASS
+29  29 rejected not-an-email                                                             PASS
+30  30 created lead27@example.test                                                       PASS
+31  31 duplicate of #30 lead28@example.test                                              FAIL  http 201 != 200; status created != duplicate; duplicate reached the CRM (1 calls)
+32  32 dead_lettered reject1@example.test                                                PASS
+33  33 created flaky2b@example.test                                                      PASS
+34  34 rejected blank-name@example.test                                                  PASS
+35  35 created lead23@example.test                                                       PASS
+36  36 created lead24@example.test                                                       PASS
+37  37 created lead25@example.test                                                       PASS
+38  38 duplicate of #37 lead25@example.test                                              FAIL  http 201 != 200; status created != duplicate; duplicate reached the CRM (1 calls)
+39  39 rejected bad-phone@example.test                                                   PASS
+40  40 duplicate of #1 LEAD1@EXAMPLE.TEST                                                FAIL  http 201 != 200; status created != duplicate; duplicate reached the CRM (1 calls)
+41  CRM holds exactly 28 records (no duplicate ever created)                             PASS
+42  CRM has no repeated email                                                            PASS
+43  dead-letter table has exactly 2 rows                                                 PASS
+44  dead-letter rows keep payload, reason, attempts                                      PASS
+45  2 failure alerts received by the alert webhook                                       PASS
+46  stats: 40 received, 28 created, 6 duplicates, 4 rejected, 2 dead-lettered            FAIL  {"received":40,"created":34,"duplicates":0,"rejected":4,"dead_lettered":2}
+47  alert outage: lead dead-lettered and alert_delivered=false is recorded (not silent)  PASS
+48  dead-lettered lead resubmitted: reaches the CRM again (not marked duplicate)         PASS
+49  429 from CRM is retried then created (attempts=2)                                    PASS
+50  invalid JSON body is refused with a 4xx (not a crash)                                PASS
+51  empty object rejected with field errors                                              PASS
+
+Demo B - Intake to CRM (40 synthetic leads, real n8n, mock CRM): 44/51 passed  <-- FAILURES

@@ -1,0 +1,667 @@
+{
+  "id": "demoBintake000001",
+  "name": "Demo B intake (PLANTED retry-off)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "lead-intake-webhook",
+      "name": "Lead intake webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "1c1029c5-ec76-4410-8a21-6906cfb9fbba"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nsd.ledger = sd.ledger || { keys: {}, emails: {} };\nsd.stats = sd.stats || { received: 0, created: 0, duplicates: 0, rejected: 0, dead_lettered: 0 };\nsd.stats.received++;\nconst req = $input.first().json;\nconst body = req.body;\nconst headers = req.headers || {};\nconst reject = (errors) => { sd.stats.rejected++; return [{ json: { route: 'respond', http_code: 400, response: { status: 'rejected', errors } } }]; };\nif (!body || typeof body !== 'object' || Array.isArray(body)) return reject([{ field: 'body', problem: 'JSON object required' }]);\nconst errors = [];\nconst name = typeof body.name === 'string' ? body.name.trim() : '';\nif (!name) errors.push({ field: 'name', problem: 'required, non-empty string' });\nelse if (name.length > 120) errors.push({ field: 'name', problem: 'max 120 characters' });\nconst email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';\nif (!email) errors.push({ field: 'email', problem: 'required' });\nelse if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) errors.push({ field: 'email', problem: 'not a valid email address' });\nif (body.phone != null && (typeof body.phone !== 'string' || !/^\\+?[0-9 ()-]{6,20}$/.test(body.phone))) errors.push({ field: 'phone', problem: 'digits, spaces, ( ) - and optional leading +, 6-20 chars' });\nif (body.message != null && (typeof body.message !== 'string' || body.message.length > 2000)) errors.push({ field: 'message', problem: 'string up to 2000 characters' });\nif (errors.length) return reject(errors);\nconst idem = (headers['idempotency-key'] || body.idempotency_key || '').toString().trim().slice(0, 100);\nconst key = idem || ('email:' + email);\nconst hit = sd.ledger.keys[key] || sd.ledger.emails[email];\nif (hit) {\n  sd.stats.duplicates++;\n  return [{ json: { route: 'respond', http_code: 200, response: { status: 'duplicate', crm_id: hit.crm_id, message: 'already created; nothing sent to the CRM' } } }];\n}\nconst lead = { name, email, phone: body.phone || null, company: typeof body.company === 'string' ? body.company.slice(0, 120) : null, message: body.message || null, source: typeof body.source === 'string' ? body.source.slice(0, 60) : 'webhook' };\nreturn [{ json: { route: 'send', lead, key, email, attempt: 0, max_attempts: 1, base_delay_s: 0.25 } }];\n"
+      },
+      "id": "validate-and-dedupe",
+      "name": "Validate and dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "route-send",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "send",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "valid-and-new-",
+      "name": "Valid and new?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.http_code }}"
+        }
+      },
+      "id": "respond-rejected-or-duplicate-",
+      "name": "Respond (rejected or duplicate)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst p = $input.first().json;\nreturn [{ json: { lead: p.lead, key: p.key, email: p.email, attempt: (p.attempt || 0) + 1, max_attempts: p.max_attempts, base_delay_s: p.base_delay_s } }];\n"
+      },
+      "id": "prepare-attempt",
+      "name": "Prepare attempt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5681/crm/leads",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lead) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "post-lead-to-crm",
+      "name": "POST lead to CRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst prev = $('Prepare attempt').item.json;\nconst res = $input.first().json;\nconst status = typeof res.statusCode === 'number' ? res.statusCode : null;\nconst base = { lead: prev.lead, key: prev.key, email: prev.email, attempt: prev.attempt, max_attempts: prev.max_attempts, base_delay_s: prev.base_delay_s, last_status: status, last_error: res.error ? String(res.error.message || res.error).slice(0, 200) : null };\nif (status === 201 || status === 200) {\n  const id = res.body && res.body.id ? String(res.body.id) : null;\n  if (!id) return [{ json: { ...base, decision: 'dead', reason: 'crm_response_missing_id' } }];\n  return [{ json: { ...base, decision: 'success', crm_id: id } }];\n}\nif (status === 409 && res.body && res.body.id) return [{ json: { ...base, decision: 'success', crm_id: String(res.body.id) } }];\nconst retryable = status === null || status === 429 || status >= 500;\nif (retryable && prev.attempt < prev.max_attempts) return [{ json: { ...base, decision: 'retry', delay_s: prev.base_delay_s * Math.pow(2, prev.attempt - 1) } }];\nreturn [{ json: { ...base, decision: 'dead', reason: retryable ? 'retries_exhausted' : 'permanent_error_' + status } }];\n"
+      },
+      "id": "classify-result",
+      "name": "Classify result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rule-success",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "success",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "success"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rule-retry",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "retry",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "retry"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rule-dead",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "dead",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "dead"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "success-retry-dead-",
+      "name": "Success / retry / dead?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.delay_s }}",
+        "unit": "seconds"
+      },
+      "id": "backoff-wait",
+      "name": "Backoff wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst r = $input.first().json;\nsd.ledger = sd.ledger || { keys: {}, emails: {} };\nsd.stats = sd.stats || {};\nsd.ledger.keys[r.key] = { crm_id: r.crm_id };\nsd.ledger.emails[r.email] = { crm_id: r.crm_id };\nsd.stats.created = (sd.stats.created || 0) + 1;\nreturn [{ json: { http_code: 201, response: { status: 'created', crm_id: r.crm_id, attempts: r.attempt } } }];\n"
+      },
+      "id": "record-success",
+      "name": "Record success",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.http_code }}"
+        }
+      },
+      "id": "respond-created",
+      "name": "Respond created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst r = $input.first().json;\nsd.dead = sd.dead || [];\nsd.stats = sd.stats || {};\nconst entry = { id: 'dl-' + (sd.dead.length + 1), ts: new Date().toISOString(), key: r.key, email: r.email, reason: r.reason, attempts: r.attempt, last_status: r.last_status, last_error: r.last_error, payload: r.lead, alert_delivered: null };\nsd.dead.push(entry);\nsd.stats.dead_lettered = (sd.stats.dead_lettered || 0) + 1;\nreturn [{ json: { ...r, dead_id: entry.id } }];\n"
+      },
+      "id": "dead-letter",
+      "name": "Dead-letter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5682/alert",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  text: 'CRM sync FAILED for ' + $json.email + ' (' + $json.reason + ') after ' + $json.attempt + ' attempt(s). Dead-letter id ' + $json.dead_id,\n  dead_letter_id: $json.dead_id, email: $json.email, reason: $json.reason, attempts: $json.attempt, last_status: $json.last_status\n}) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "post-failure-alert-webhook",
+      "name": "POST failure alert webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        640
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst d = $('Dead-letter').item.json;\nconst a = $input.first().json;\nconst delivered = !a.error && typeof a.statusCode === 'number' && a.statusCode >= 200 && a.statusCode < 300;\nconst entry = (sd.dead || []).find((e) => e.id === d.dead_id);\nif (entry) entry.alert_delivered = delivered;\nreturn [{ json: { http_code: 202, response: { status: 'dead_lettered', dead_letter_id: d.dead_id, reason: d.reason, attempts: d.attempt, alert_delivered: delivered, message: 'stored in the dead-letter table; resubmit the same lead to retry' } } }];\n"
+      },
+      "id": "finish-dead-letter",
+      "name": "Finish dead-letter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.http_code }}"
+        }
+      },
+      "id": "respond-dead-lettered",
+      "name": "Respond dead-lettered",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2400,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "b-state",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "state-viewer-webhook",
+      "name": "State viewer webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "webhookId": "860b434e-e778-492e-8ca9-c94b117a0567"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global'); return [{ json: { stats: sd.stats || {}, ledger_size: Object.keys((sd.ledger || {}).keys || {}).length, dead_letter: sd.dead || [] } }];"
+      },
+      "id": "read-state",
+      "name": "Read state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-state",
+      "name": "Respond state",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "b-reset",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "test-reset-webhook",
+      "name": "Test reset webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ],
+      "webhookId": "25c5df07-afb2-42ff-83e8-b59d6530d416"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global'); sd.ledger = { keys: {}, emails: {} }; sd.dead = []; sd.stats = { received: 0, created: 0, duplicates: 0, rejected: 0, dead_lettered: 0 }; return [{ json: { reset: true } }];"
+      },
+      "id": "clear-state",
+      "name": "Clear state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-reset",
+      "name": "Respond reset",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Demo B: lead intake to CRM\nValidate, dedupe (idempotency key or email), POST to a CRM with retries and exponential backoff, dead-letter table + failure alert.\nThe CRM is a local mock (tests/mock servers). The dead-letter table lives in n8n workflow static data (n8n internal SQLite). Backoff here is 0.25 s base so tests run fast.",
+        "width": 560,
+        "height": 200
+      },
+      "id": "note-what-this-is",
+      "name": "Note - what this is",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "Lead intake webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate and dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and dedupe": {
+      "main": [
+        [
+          {
+            "node": "Valid and new?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid and new?": {
+      "main": [
+        [
+          {
+            "node": "Prepare attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond (rejected or duplicate)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare attempt": {
+      "main": [
+        [
+          {
+            "node": "POST lead to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST lead to CRM": {
+      "main": [
+        [
+          {
+            "node": "Classify result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify result": {
+      "main": [
+        [
+          {
+            "node": "Success / retry / dead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Success / retry / dead?": {
+      "main": [
+        [
+          {
+            "node": "Record success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Backoff wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dead-letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backoff wait": {
+      "main": [
+        [
+          {
+            "node": "Prepare attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record success": {
+      "main": [
+        [
+          {
+            "node": "Respond created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dead-letter": {
+      "main": [
+        [
+          {
+            "node": "POST failure alert webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST failure alert webhook": {
+      "main": [
+        [
+          {
+            "node": "Finish dead-letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish dead-letter": {
+      "main": [
+        [
+          {
+            "node": "Respond dead-lettered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State viewer webhook": {
+      "main": [
+        [
+          {
+            "node": "Read state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read state": {
+      "main": [
+        [
+          {
+            "node": "Respond state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test reset webhook": {
+      "main": [
+        [
+          {
+            "node": "Clear state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear state": {
+      "main": [
+        [
+          {
+            "node": "Respond reset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

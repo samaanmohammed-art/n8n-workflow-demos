@@ -1,0 +1,346 @@
+[
+ {
+  "id": "hours",
+  "q_en": [
+   "What are your opening hours",
+   "What time do you open",
+   "When do you close",
+   "Working hours",
+   "Are you open on Friday",
+   "Are you open on Saturday",
+   "Is the gym open on Saturday",
+   "What days are you open",
+   "Gym timings"
+  ],
+  "q_ar": [
+   "ما هي ساعات العمل",
+   "متى تفتحون",
+   "متى تغلقون",
+   "اوقات الدوام"
+  ],
+  "a_en": "Palm Grove is open Saturday to Thursday 06:00-22:00 and Friday 14:00-22:00.",
+  "a_ar": "نفتح من السبت إلى الخميس من 6:00 صباحا حتى 10:00 مساء، ويوم الجمعة من 2:00 ظهرا حتى 10:00 مساء."
+ },
+ {
+  "id": "location",
+  "q_en": [
+   "Where are you located",
+   "What is your address",
+   "How do I get to the studio",
+   "Send me your location map directions",
+   "Where is the gym",
+   "Where is the gym located",
+   "Pin location"
+  ],
+  "q_ar": [
+   "وين موقعكم",
+   "ما هو عنوانكم",
+   "اين تقع الصالة",
+   "الموقع على الخريطة"
+  ],
+  "a_en": "We are in Al Khuwair, Muscat, next to the Bank Street roundabout (fictional demo address).",
+  "a_ar": "موقعنا في الخوير، مسقط، بجانب دوار شارع البنوك (عنوان تجريبي)."
+ },
+ {
+  "id": "price_monthly",
+  "q_en": [
+   "How much is the monthly membership",
+   "What is the monthly price",
+   "How much does it cost per month",
+   "Membership fee"
+  ],
+  "q_ar": [
+   "كم سعر الاشتراك الشهري",
+   "كم تكلفة الاشتراك",
+   "كم الرسوم الشهرية"
+  ],
+  "a_en": "Monthly membership is OMR 25, all classes included (demo price).",
+  "a_ar": "الاشتراك الشهري 25 ريالا عمانيا ويشمل جميع الحصص (سعر تجريبي)."
+ },
+ {
+  "id": "price_annual",
+  "q_en": [
+   "Do you have an annual membership",
+   "Yearly plan price",
+   "How much for a full year",
+   "Annual discount"
+  ],
+  "q_ar": [
+   "هل يوجد اشتراك سنوي",
+   "سعر الاشتراك السنوي",
+   "كم سعر السنة"
+  ],
+  "a_en": "The annual plan is OMR 240, which is two months free compared with paying monthly (demo price).",
+  "a_ar": "الاشتراك السنوي 240 ريالا، أي شهران مجانا مقارنة بالدفع الشهري (سعر تجريبي)."
+ },
+ {
+  "id": "free_trial",
+  "q_en": [
+   "Do you offer a free trial",
+   "Can I try a class first",
+   "Is the first visit free",
+   "Day pass to try the gym",
+   "Can I come try it once before paying",
+   "How much is a day pass",
+   "Single visit price to try"
+  ],
+  "q_ar": [
+   "هل يوجد تجربة مجانية",
+   "اقدر اجرب حصة اولا",
+   "اول زيارة مجانا"
+  ],
+  "a_en": "Yes, your first visit is a free trial day. Just bring an ID and book at the front desk.",
+  "a_ar": "نعم، أول زيارة تجربة مجانية. أحضر هويتك واحجز عند الاستقبال."
+ },
+ {
+  "id": "guest_pass",
+  "q_en": [
+   "Can I bring a friend",
+   "Do you have guest passes",
+   "Guest policy for visitors",
+   "Can I bring my wife or husband as a guest",
+   "Can my friend come with me"
+  ],
+  "q_ar": [
+   "اقدر اجيب صديق",
+   "هل توجد بطاقة ضيف",
+   "سياسة الضيوف"
+  ],
+  "a_en": "Members get 2 guest passes per month. A guest must be 16 or older and sign in at reception.",
+  "a_ar": "لكل عضو بطاقتا ضيف شهريا. يجب أن يكون الضيف 16 سنة فأكثر ويسجل عند الاستقبال."
+ },
+ {
+  "id": "class_schedule",
+  "q_en": [
+   "What classes do you have",
+   "Class timetable schedule",
+   "Do you offer yoga or spinning or zumba",
+   "When is the yoga class",
+   "What time is the yoga session",
+   "Group class timings",
+   "Is there a spinning class"
+  ],
+  "q_ar": [
+   "ما هي الحصص المتوفرة",
+   "جدول الحصص",
+   "هل عندكم يوغا او سبينينغ"
+  ],
+  "a_en": "We run yoga, spinning, zumba and HIIT. The weekly timetable is at reception and on our Instagram page (demo text).",
+  "a_ar": "نقدم اليوغا والسبينينغ والزومبا وHIIT. الجدول الأسبوعي متوفر عند الاستقبال وفي حسابنا على انستغرام (نص تجريبي)."
+ },
+ {
+  "id": "personal_trainer",
+  "q_en": [
+   "Do you have personal trainers",
+   "Personal training price",
+   "Can I book a coach"
+  ],
+  "q_ar": [
+   "هل يوجد مدرب شخصي",
+   "سعر التدريب الشخصي",
+   "احجز مع مدرب"
+  ],
+  "a_en": "Yes. Personal training is OMR 12 per session or OMR 100 for 10 sessions (demo prices). Book at reception.",
+  "a_ar": "نعم. الجلسة الشخصية 12 ريالا أو 100 ريال لعشر جلسات (أسعار تجريبية). احجز عند الاستقبال."
+ },
+ {
+  "id": "freeze",
+  "q_en": [
+   "Can I freeze my membership",
+   "Pause membership while travelling",
+   "Put my membership on hold",
+   "I am travelling can I pause my membership",
+   "Hold my subscription for a month"
+  ],
+  "q_ar": [
+   "هل اقدر اجمد الاشتراك",
+   "ايقاف الاشتراك مؤقتا اثناء السفر"
+  ],
+  "a_en": "You can freeze your membership for up to 60 days per year. Ask at reception or send the dates here.",
+  "a_ar": "يمكنك تجميد الاشتراك حتى 60 يوما في السنة. اطلب ذلك عند الاستقبال أو أرسل التواريخ هنا."
+ },
+ {
+  "id": "cancel",
+  "q_en": [
+   "How do I cancel my membership",
+   "Cancellation notice period",
+   "Terminate my subscription",
+   "How do I stop my membership",
+   "I want to end my subscription",
+   "How much notice to leave"
+  ],
+  "q_ar": [
+   "كيف الغي اشتراكي",
+   "مدة اشعار الالغاء",
+   "انهاء الاشتراك"
+  ],
+  "a_en": "Cancel with 30 days written notice at reception. Memberships are not cancelled by chat message alone.",
+  "a_ar": "يتم الإلغاء بإشعار كتابي قبل 30 يوما عند الاستقبال، ولا يتم الإلغاء برسالة محادثة فقط."
+ },
+ {
+  "id": "payment_methods",
+  "q_en": [
+   "How can I pay",
+   "Which payment methods do you accept",
+   "Do you take cards or cash",
+   "Bank transfer payment",
+   "Do you accept visa or mastercard",
+   "Can I pay by card",
+   "Cash accepted"
+  ],
+  "q_ar": [
+   "كيف ادفع",
+   "ما هي طرق الدفع",
+   "هل تقبلون البطاقات او الكاش"
+  ],
+  "a_en": "We accept cash, Visa/Mastercard and bank transfer at reception.",
+  "a_ar": "نقبل الدفع نقدا وببطاقات فيزا وماستركارد وبالتحويل البنكي عند الاستقبال."
+ },
+ {
+  "id": "parking",
+  "q_en": [
+   "Is there parking",
+   "Where can I park my car",
+   "Free parking available",
+   "Where can I leave my car",
+   "Is parking free for members"
+  ],
+  "q_ar": [
+   "هل يوجد موقف سيارات",
+   "اين اوقف سيارتي",
+   "مواقف مجانية"
+  ],
+  "a_en": "Yes, free parking is available behind the building.",
+  "a_ar": "نعم، يوجد موقف مجاني خلف المبنى."
+ },
+ {
+  "id": "lockers_towels",
+  "q_en": [
+   "Do you have lockers",
+   "Are towels provided",
+   "Showers and changing rooms"
+  ],
+  "q_ar": [
+   "هل توجد خزائن",
+   "هل المناشف متوفرة",
+   "دورات المياه والاستحمام"
+  ],
+  "a_en": "Lockers and showers are free. Towels are OMR 0.5 each; bring your own padlock.",
+  "a_ar": "الخزائن والاستحمام مجانا. المنشفة 0.5 ريال، وأحضر قفلك الخاص."
+ },
+ {
+  "id": "kids",
+  "q_en": [
+   "Can my child join",
+   "Kids classes and age limit",
+   "Is there a children program"
+  ],
+  "q_ar": [
+   "هل يمكن لطفلي الانضمام",
+   "حصص الاطفال والحد الاعلى للعمر",
+   "برنامج للاطفال"
+  ],
+  "a_en": "Kids aged 8-15 can join supervised classes on Saturday and Tuesday afternoons. Under 16s need a parent to sign.",
+  "a_ar": "يمكن للأطفال من 8 إلى 15 سنة الانضمام لحصص بإشراف أيام السبت والثلاثاء عصرا. يلزم توقيع ولي الأمر لمن هم دون 16."
+ },
+ {
+  "id": "womens_hours",
+  "q_en": [
+   "Do you have women only hours",
+   "Ladies section timing",
+   "Female only sessions"
+  ],
+  "q_ar": [
+   "هل توجد اوقات للنساء فقط",
+   "موعد قسم السيدات",
+   "حصص للنساء"
+  ],
+  "a_en": "Women-only hours are Sunday, Tuesday and Thursday 09:00-13:00.",
+  "a_ar": "أوقات النساء فقط: الأحد والثلاثاء والخميس من 9:00 صباحا حتى 1:00 ظهرا."
+ },
+ {
+  "id": "student_discount",
+  "q_en": [
+   "Do you have student discounts",
+   "Any promotion or offer",
+   "Discount for students",
+   "Any offers at the moment",
+   "Is there a manager special or discount",
+   "Promo codes"
+  ],
+  "q_ar": [
+   "هل يوجد خصم للطلاب",
+   "عندكم عروض",
+   "خصم الطلبة"
+  ],
+  "a_en": "Students get 15% off monthly membership with a valid student ID.",
+  "a_ar": "للطلاب خصم 15% على الاشتراك الشهري مع إبراز بطاقة الطالب."
+ },
+ {
+  "id": "ramadan",
+  "q_en": [
+   "What are the Ramadan hours",
+   "Opening times during Ramadan",
+   "Ramadan schedule",
+   "What are Ramadan timings",
+   "Ramadan opening times"
+  ],
+  "q_ar": [
+   "ما هي اوقات رمضان",
+   "دوام شهر رمضان",
+   "جدول رمضان"
+  ],
+  "a_en": "During Ramadan we open 20:00-01:00 every day (demo hours).",
+  "a_ar": "في رمضان نفتح من 8:00 مساء حتى 1:00 بعد منتصف الليل يوميا (أوقات تجريبية)."
+ },
+ {
+  "id": "equipment",
+  "q_en": [
+   "What equipment do you have",
+   "Do you have treadmills and free weights",
+   "Machines available"
+  ],
+  "q_ar": [
+   "ما هي الاجهزة المتوفرة",
+   "هل توجد اجهزة جري واوزان",
+   "المعدات"
+  ],
+  "a_en": "We have treadmills, bikes, cable machines, a free-weights area and a stretching zone.",
+  "a_ar": "لدينا أجهزة جري ودراجات وأجهزة كيبل ومنطقة أوزان حرة ومنطقة إطالة."
+ },
+ {
+  "id": "contact",
+  "q_en": [
+   "What is your phone number",
+   "How can I contact you",
+   "Email address to reach the team"
+  ],
+  "q_ar": [
+   "ما هو رقم هاتفكم",
+   "كيف اتواصل معكم",
+   "البريد الالكتروني"
+  ],
+  "a_en": "Reach reception on WhatsApp at this number, or email hello@palmgrove.example (fictional).",
+  "a_ar": "تواصل مع الاستقبال عبر واتساب على هذا الرقم، أو البريد hello@palmgrove.example (تجريبي)."
+ },
+ {
+  "id": "injury_health",
+  "sensitive": true,
+  "q_en": [
+   "I have an injury can I train",
+   "Medical condition and exercise",
+   "Pregnant can I join classes",
+   "Doctor advice before joining",
+   "I hurt my knee can I still train",
+   "Sore back can I exercise",
+   "Recovering from surgery can I train"
+  ],
+  "q_ar": [
+   "عندي اصابة هل اقدر اتمرن",
+   "حالة طبية والتمرين",
+   "حامل هل اقدر انضم"
+  ],
+  "a_en": "Health questions need a person. I am passing this to a team member who will reply.",
+  "a_ar": "الأسئلة الصحية تحتاج إلى موظف. سأحول رسالتك إلى أحد الفريق ليرد عليك."
+ }
+]

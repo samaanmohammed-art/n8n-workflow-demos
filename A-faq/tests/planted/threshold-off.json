@@ -1,0 +1,438 @@
+{
+  "id": "demoAfaq0000001",
+  "name": "Demo A FAQ agent (PLANTED threshold-off)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "a-faq",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "whatsapp-inbound-webhook",
+      "name": "WhatsApp inbound webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "fe2d5b28-5e70-4706-8a4d-be7aa357af1e"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// Parse a WhatsApp Cloud API webhook payload. Drops non-message events, flags non-text and duplicates.\nconst sd = $getWorkflowStaticData('global');\nsd.seen = sd.seen || {};\nconst body = $input.first().json.body;\nconst nowIso = new Date().toISOString();\nconst ignore = (reason) => [{ json: { route: 'ignored', reason, received_at: nowIso } }];\nif (!body || typeof body !== 'object' || body.object !== 'whatsapp_business_account' || !Array.isArray(body.entry)) return ignore('not_a_whatsapp_payload');\nconst value = (((body.entry[0] || {}).changes || [])[0] || {}).value;\nif (!value || typeof value !== 'object') return ignore('no_value');\nconst msg = Array.isArray(value.messages) ? value.messages[0] : null;\nif (!msg) return ignore(Array.isArray(value.statuses) ? 'status_update' : 'no_message');\nif (typeof msg.from !== 'string' || typeof msg.id !== 'string') return ignore('malformed_message');\nconst contact = Array.isArray(value.contacts) ? value.contacts[0] : null;\nconst base = { wa_id: msg.from, wamid: msg.id, name: contact && contact.profile ? String(contact.profile.name || '') : '', type: msg.type || 'unknown', received_at: nowIso };\nif (sd.seen[msg.id]) return [{ json: { ...base, route: 'duplicate' } }];\nsd.seen[msg.id] = Date.now();\nconst keys = Object.keys(sd.seen);\nif (keys.length > 1000) { for (const k of keys.slice(0, keys.length - 1000)) delete sd.seen[k]; }\nif (msg.type !== 'text') return [{ json: { ...base, route: 'nontext' } }];\nconst text = msg.text && typeof msg.text.body === 'string' ? msg.text.body : '';\nreturn [{ json: { ...base, route: 'process', text } }];\n"
+      },
+      "id": "parse-inbound",
+      "name": "Parse inbound",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic FAQ retrieval for the Palm Grove demo. No LLM, no network.\n// This file is inlined into the n8n Code nodes by build.mjs and is also unit-tested directly in Node.\n// Everything here is plain ES2019 so it runs in the n8n Code-node sandbox.\n\nconst CONFIG = {\n  MIN_CONFIDENCE: 0,   // below this the message is escalated to a human\n  MIN_MARGIN: -1,      // best must beat second-best by this much, else ambiguous -> escalate\n  MAX_LEN: 1000,         // longer messages are not scored; user is asked to shorten\n  FUZZY_WEIGHT: 0.95,\n  UNKNOWN_WEIGHT: 2.5,   // a word the FAQ has never seen counts as much as a fairly rare known word, so off-topic words cannot ride one match to a confident answer\n  MIN_DICE_GAP: 0.15,    // when two answers tie on coverage, the one whose own question wording is closer wins by at least this much, else escalate\n};\n\nconst STOP_EN = new Set(('a an the is are am was do does did you your yours i me my we our can could would will to of in on at for and or what whats ' +\n  'how when where which there it its this that please u ur have has be about tell want need get any some if so just with from by hey wat wht hw ' +\n  'know like also too us them they').split(' '));\nconst STOP_AR = new Set(('في من الى على هل ما ماذا كيف متى وين اين عن او و لو انا عندكم عندي لدي ممكن ابي ابغي اريد اقدر اي ايش شو هذا هذه ' +\n  'لي لك كم ان مع بعد قبل').split(' '));\n\nconst GREETINGS = new Set(['hi', 'hello', 'hey', 'hola', 'salam', 'salaam', 'morning', 'afternoon', 'evening', 'good', 'greetings', 'yo',\n  'مرحبا', 'اهلا', 'هلا', 'سلام', 'السلام', 'عليكم', 'صباح', 'مساء', 'الخير', 'اهلين', 'هاي']);\nconst THANKS = new Set(['thanks', 'thank', 'thx', 'shukran', 'ty', 'شكرا', 'مشكور', 'يعطيك', 'العافيه', 'تسلم']);\nconst HUMAN = [\n  /\\b(human|real person|live agent|representative|customer (service|support)|operator|somebody real)\\b/,\n  /\\b(speak|talk|chat|connect|transfer|put me)\\s+(to|with|through)\\b/,\n  /\\b(want|need|get|call|give me|let me (see|have))\\s+(a|the|your|an)?\\s*(manager|person|agent|staff member|supervisor)\\b/,\n  /(موظف|مدير|شخص حقيقي|اكلم|كلم)/];\nconst ABUSE = new Set(['fuck', 'fucking', 'shit', 'idiot', 'stupid', 'bastard', 'asshole', 'bitch', 'moron', 'useless',\n  'غبي', 'حمار', 'كلب', 'حقير', 'قذر', 'وقح', 'تافه']);\nconst SENSITIVE = [/\\b(refund|refunds|chargeback|lawyer|legal|sue|lawsuit|police|fraud|scam|complaint|complain|harass|harassment|password|otp|card number)\\b/,\n  /(استرجاع|استرداد|محامي|قضيه|شكوي|نصب|احتيال|شرطه|كلمه المرور|تحرش)/];\n\nfunction normalize(s) {\n  return String(s == null ? '' : s)\n    .toLowerCase()\n    .replace(/[ً-ْـ]/g, '')        // tashkeel + tatweel\n    .replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')\n    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))\n    .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction isArabic(s) {\n  const letters = String(s).match(/\\p{L}/gu) || [];\n  if (!letters.length) return false;\n  const ar = (String(s).match(/[؀-ۿ]/g) || []).length;\n  return ar / letters.length > 0.5;\n}\n\nfunction stem(t) {\n  if (/^[a-z]+$/.test(t)) {\n    if (t.length > 5 && t.endsWith('ing')) return t.slice(0, -3);\n    if (t.length > 4 && t.endsWith('ed')) return t.slice(0, -2);\n    if (t.length > 3 && t.endsWith('s') && !t.endsWith('ss')) return t.slice(0, -1);\n    return t;\n  }\n  if (t.length > 4 && t.startsWith('ال')) return t.slice(2);\n  return t;\n}\n\nfunction tokens(s) {\n  return normalize(s).split(' ').filter(Boolean);\n}\n\nfunction contentTokens(s) {\n  return tokens(s).filter((t) => !STOP_EN.has(t) && !STOP_AR.has(t) && !GREETINGS.has(t)).map(stem).filter((t) => t.length > 1 || /\\d/.test(t));\n}\n\n// Optimal string alignment distance (counts a swap of two adjacent letters as 1 edit).\nfunction osa(a, b) {\n  const al = a.length, bl = b.length;\n  const d = [];\n  for (let i = 0; i <= al; i++) { d[i] = [i]; }\n  for (let j = 0; j <= bl; j++) { d[0][j] = j; }\n  for (let i = 1; i <= al; i++) {\n    for (let j = 1; j <= bl; j++) {\n      const c = a[i - 1] === b[j - 1] ? 0 : 1;\n      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);\n      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);\n    }\n  }\n  return d[al][bl];\n}\n\nfunction fuzzyEq(a, b) {\n  if (a === b) return true;\n  if (a.length < 3 || b.length < 3) return false;\n  if (!/^[a-z]+$/.test(a) || !/^[a-z]+$/.test(b)) return false;   // typo tolerance for Latin script only\n  const max = a.length >= 8 ? 2 : 1;\n  if (Math.abs(a.length - b.length) > max) return false;\n  if (a.length <= 4 && a[0] !== b[0]) return false;\n  return osa(a, b) <= max;\n}\n\nfunction buildIndex(faq) {\n  const entries = faq.map((e) => {\n    const set = new Set();\n    for (const q of (e.q_en || []).concat(e.q_ar || [])) for (const t of contentTokens(q)) set.add(t);\n    const qsets = (e.q_en || []).concat(e.q_ar || []).map((q) => new Set(contentTokens(q))).filter((x) => x.size);\n    return { id: e.id, set, qsets, sensitive: !!e.sensitive };\n  });\n  const df = new Map();\n  for (const e of entries) for (const t of e.set) df.set(t, (df.get(t) || 0) + 1);\n  const N = entries.length;\n  const idf = new Map();\n  for (const [t, n] of df) idf.set(t, Math.log(1 + N / n));\n  return { entries, idf, vocab: Array.from(df.keys()) };\n}\n\nfunction score(index, text) {\n  const q = contentTokens(text);\n  if (!q.length) return { best: null, confidence: 0, second: 0, ranked: [] };\n  // weight: idf for tokens the FAQ knows (exactly or by typo), 1.0 for tokens it does not know.\n  const info = q.map((t) => {\n    if (index.idf.has(t)) return { t, w: index.idf.get(t), canon: t };\n    for (const v of index.vocab) if (fuzzyEq(t, v)) return { t, w: index.idf.get(v), canon: v, fuzzy: true };\n    return { t, w: CONFIG.UNKNOWN_WEIGHT, canon: null };\n  });\n  const total = info.reduce((a, x) => a + x.w, 0);\n  const ranked = index.entries.map((e) => {\n    let got = 0;\n    for (const x of info) {\n      if (x.canon && e.set.has(x.canon)) got += x.w * (x.fuzzy ? CONFIG.FUZZY_WEIGHT : 1);\n    }\n    // Dice overlap against the single closest question wording: breaks ties between sibling entries (hours vs Ramadan hours).\n    let dice = 0;\n    for (const qs of e.qsets) {\n      let inter = 0, wq = 0, wk = 0;\n      for (const x of info) wq += x.w;\n      for (const t of qs) wk += index.idf.get(t) || 1;\n      for (const x of info) if (x.canon && qs.has(x.canon)) inter += x.w;\n      const d = wq + wk ? (2 * inter) / (wq + wk) : 0;\n      if (d > dice) dice = d;\n    }\n    return { id: e.id, sensitive: e.sensitive, confidence: total ? got / total : 0, dice };\n  }).sort((a, b) => (b.confidence - a.confidence) || (b.dice - a.dice));\n  return { best: ranked[0], confidence: ranked[0].confidence, second: ranked[1] ? ranked[1].confidence : 0, diceGap: ranked[1] ? ranked[0].dice - ranked[1].dice : 1, ranked: ranked.slice(0, 3) };\n}\n\n// Returns the routing decision for ONE inbound text. Pure function, no I/O.\nfunction decide(index, faqById, rawText) {\n  const text = String(rawText == null ? '' : rawText);\n  const lang = isArabic(text) ? 'ar' : 'en';\n  const norm = normalize(text);\n  const toks = norm.split(' ').filter(Boolean);\n  const out = (o) => Object.assign({ language: lang, intent: null, faq_id: null, confidence: 0, escalate: false, escalate_reason: null, reply_key: null }, o);\n\n  if (!norm) return out({ intent: 'empty', reply_key: 'need_text' });\n  if (text.length > CONFIG.MAX_LEN) return out({ intent: 'too_long', reply_key: 'too_long' });\n  if (toks.some((t) => ABUSE.has(t) || ABUSE.has(t.replace(/s$/, '')))) return out({ intent: 'abusive', escalate: true, escalate_reason: 'abusive', reply_key: 'abuse' });\n  if (SENSITIVE.some((r) => r.test(norm))) return out({ intent: 'sensitive', escalate: true, escalate_reason: 'sensitive', reply_key: 'sensitive' });\n  if (HUMAN.some((r) => r.test(norm))) return out({ intent: 'human_request', escalate: true, escalate_reason: 'human_requested', reply_key: 'handoff' });\n  if (toks.length && toks.every((t) => GREETINGS.has(t) || STOP_EN.has(t) || STOP_AR.has(t))) {\n    if (toks.some((t) => GREETINGS.has(t))) return out({ intent: 'greeting', reply_key: 'greeting' });\n  }\n  if (toks.length && toks.every((t) => THANKS.has(t) || GREETINGS.has(t) || STOP_EN.has(t) || STOP_AR.has(t)) && toks.some((t) => THANKS.has(t))) {\n    return out({ intent: 'thanks', reply_key: 'thanks' });\n  }\n\n  const s = score(index, text);\n  const margin = s.confidence - s.second;\n  const clear = margin >= CONFIG.MIN_MARGIN || s.diceGap >= CONFIG.MIN_DICE_GAP;\n  if (s.best && s.confidence >= CONFIG.MIN_CONFIDENCE && clear) {\n    if (s.best.sensitive) return out({ intent: 'faq_sensitive', faq_id: s.best.id, confidence: s.confidence, escalate: true, escalate_reason: 'sensitive_topic', reply_key: 'faq' });\n    return out({ intent: 'faq', faq_id: s.best.id, confidence: s.confidence, reply_key: 'faq' });\n  }\n  return out({ intent: 'low_confidence', faq_id: s.best ? s.best.id : null, confidence: s.confidence, escalate: true, escalate_reason: 'low_confidence', reply_key: 'handoff' });\n}\n\nconst CANNED = {\n  greeting: { en: 'Hello! This is Palm Grove Fitness. Ask me about opening hours, prices, classes, parking, trials or membership.', ar: 'مرحبا! معك نادي بالم جروف. اسألني عن أوقات الدوام والأسعار والحصص والمواقف والتجربة المجانية والاشتراكات.' },\n  thanks: { en: 'You are welcome!', ar: 'العفو!' },\n  need_text: { en: 'I can only read text messages. Please type your question.', ar: 'أستطيع قراءة الرسائل النصية فقط. من فضلك اكتب سؤالك.' },\n  too_long: { en: 'That message is too long for me. Please send a shorter question (under 1000 characters).', ar: 'الرسالة طويلة جدا. من فضلك أرسل سؤالا أقصر (أقل من 1000 حرف).' },\n  abuse: { en: 'I want to help, but I cannot continue with that language. I have asked a team member to follow up.', ar: 'أريد مساعدتك ولكن لا أستطيع المتابعة بهذه الألفاظ. طلبت من أحد الفريق التواصل معك.' },\n  sensitive: { en: 'This needs a person. I have passed your message to a team member, who will reply here.', ar: 'هذا الموضوع يحتاج إلى موظف. حولت رسالتك إلى أحد الفريق وسيرد عليك هنا.' },\n  handoff: { en: 'I am not sure about that one, so I have asked a team member to reply here.', ar: 'لست متأكدا من الإجابة، لذلك طلبت من أحد الفريق الرد عليك هنا.' },\n};\n\nfunction replyText(decision, faqById) {\n  const L = decision.language === 'ar' ? 'ar' : 'en';\n  if (decision.reply_key === 'faq') {\n    const e = faqById[decision.faq_id];\n    return e ? (L === 'ar' ? e.a_ar : e.a_en) : CANNED.handoff[L];\n  }\n  return CANNED[decision.reply_key][L];\n}\n\nif (typeof module !== 'undefined' && module.exports) {\n  module.exports = { CONFIG, normalize, isArabic, contentTokens, osa, buildIndex, score, decide, replyText, CANNED };\n}\n\nconst FAQ = [\n {\n  \"id\": \"hours\",\n  \"q_en\": [\n   \"What are your opening hours\",\n   \"What time do you open\",\n   \"When do you close\",\n   \"Working hours\",\n   \"Are you open on Friday\",\n   \"Are you open on Saturday\",\n   \"Is the gym open on Saturday\",\n   \"What days are you open\",\n   \"Gym timings\"\n  ],\n  \"q_ar\": [\n   \"ما هي ساعات العمل\",\n   \"متى تفتحون\",\n   \"متى تغلقون\",\n   \"اوقات الدوام\"\n  ],\n  \"a_en\": \"Palm Grove is open Saturday to Thursday 06:00-22:00 and Friday 14:00-22:00.\",\n  \"a_ar\": \"نفتح من السبت إلى الخميس من 6:00 صباحا حتى 10:00 مساء، ويوم الجمعة من 2:00 ظهرا حتى 10:00 مساء.\"\n },\n {\n  \"id\": \"location\",\n  \"q_en\": [\n   \"Where are you located\",\n   \"What is your address\",\n   \"How do I get to the studio\",\n   \"Send me your location map directions\",\n   \"Where is the gym\",\n   \"Where is the gym located\",\n   \"Pin location\"\n  ],\n  \"q_ar\": [\n   \"وين موقعكم\",\n   \"ما هو عنوانكم\",\n   \"اين تقع الصالة\",\n   \"الموقع على الخريطة\"\n  ],\n  \"a_en\": \"We are in Al Khuwair, Muscat, next to the Bank Street roundabout (fictional demo address).\",\n  \"a_ar\": \"موقعنا في الخوير، مسقط، بجانب دوار شارع البنوك (عنوان تجريبي).\"\n },\n {\n  \"id\": \"price_monthly\",\n  \"q_en\": [\n   \"How much is the monthly membership\",\n   \"What is the monthly price\",\n   \"How much does it cost per month\",\n   \"Membership fee\"\n  ],\n  \"q_ar\": [\n   \"كم سعر الاشتراك الشهري\",\n   \"كم تكلفة الاشتراك\",\n   \"كم الرسوم الشهرية\"\n  ],\n  \"a_en\": \"Monthly membership is OMR 25, all classes included (demo price).\",\n  \"a_ar\": \"الاشتراك الشهري 25 ريالا عمانيا ويشمل جميع الحصص (سعر تجريبي).\"\n },\n {\n  \"id\": \"price_annual\",\n  \"q_en\": [\n   \"Do you have an annual membership\",\n   \"Yearly plan price\",\n   \"How much for a full year\",\n   \"Annual discount\"\n  ],\n  \"q_ar\": [\n   \"هل يوجد اشتراك سنوي\",\n   \"سعر الاشتراك السنوي\",\n   \"كم سعر السنة\"\n  ],\n  \"a_en\": \"The annual plan is OMR 240, which is two months free compared with paying monthly (demo price).\",\n  \"a_ar\": \"الاشتراك السنوي 240 ريالا، أي شهران مجانا مقارنة بالدفع الشهري (سعر تجريبي).\"\n },\n {\n  \"id\": \"free_trial\",\n  \"q_en\": [\n   \"Do you offer a free trial\",\n   \"Can I try a class first\",\n   \"Is the first visit free\",\n   \"Day pass to try the gym\",\n   \"Can I come try it once before paying\",\n   \"How much is a day pass\",\n   \"Single visit price to try\"\n  ],\n  \"q_ar\": [\n   \"هل يوجد تجربة مجانية\",\n   \"اقدر اجرب حصة اولا\",\n   \"اول زيارة مجانا\"\n  ],\n  \"a_en\": \"Yes, your first visit is a free trial day. Just bring an ID and book at the front desk.\",\n  \"a_ar\": \"نعم، أول زيارة تجربة مجانية. أحضر هويتك واحجز عند الاستقبال.\"\n },\n {\n  \"id\": \"guest_pass\",\n  \"q_en\": [\n   \"Can I bring a friend\",\n   \"Do you have guest passes\",\n   \"Guest policy for visitors\",\n   \"Can I bring my wife or husband as a guest\",\n   \"Can my friend come with me\"\n  ],\n  \"q_ar\": [\n   \"اقدر اجيب صديق\",\n   \"هل توجد بطاقة ضيف\",\n   \"سياسة الضيوف\"\n  ],\n  \"a_en\": \"Members get 2 guest passes per month. A guest must be 16 or older and sign in at reception.\",\n  \"a_ar\": \"لكل عضو بطاقتا ضيف شهريا. يجب أن يكون الضيف 16 سنة فأكثر ويسجل عند الاستقبال.\"\n },\n {\n  \"id\": \"class_schedule\",\n  \"q_en\": [\n   \"What classes do you have\",\n   \"Class timetable schedule\",\n   \"Do you offer yoga or spinning or zumba\",\n   \"When is the yoga class\",\n   \"What time is the yoga session\",\n   \"Group class timings\",\n   \"Is there a spinning class\"\n  ],\n  \"q_ar\": [\n   \"ما هي الحصص المتوفرة\",\n   \"جدول الحصص\",\n   \"هل عندكم يوغا او سبينينغ\"\n  ],\n  \"a_en\": \"We run yoga, spinning, zumba and HIIT. The weekly timetable is at reception and on our Instagram page (demo text).\",\n  \"a_ar\": \"نقدم اليوغا والسبينينغ والزومبا وHIIT. الجدول الأسبوعي متوفر عند الاستقبال وفي حسابنا على انستغرام (نص تجريبي).\"\n },\n {\n  \"id\": \"personal_trainer\",\n  \"q_en\": [\n   \"Do you have personal trainers\",\n   \"Personal training price\",\n   \"Can I book a coach\"\n  ],\n  \"q_ar\": [\n   \"هل يوجد مدرب شخصي\",\n   \"سعر التدريب الشخصي\",\n   \"احجز مع مدرب\"\n  ],\n  \"a_en\": \"Yes. Personal training is OMR 12 per session or OMR 100 for 10 sessions (demo prices). Book at reception.\",\n  \"a_ar\": \"نعم. الجلسة الشخصية 12 ريالا أو 100 ريال لعشر جلسات (أسعار تجريبية). احجز عند الاستقبال.\"\n },\n {\n  \"id\": \"freeze\",\n  \"q_en\": [\n   \"Can I freeze my membership\",\n   \"Pause membership while travelling\",\n   \"Put my membership on hold\",\n   \"I am travelling can I pause my membership\",\n   \"Hold my subscription for a month\"\n  ],\n  \"q_ar\": [\n   \"هل اقدر اجمد الاشتراك\",\n   \"ايقاف الاشتراك مؤقتا اثناء السفر\"\n  ],\n  \"a_en\": \"You can freeze your membership for up to 60 days per year. Ask at reception or send the dates here.\",\n  \"a_ar\": \"يمكنك تجميد الاشتراك حتى 60 يوما في السنة. اطلب ذلك عند الاستقبال أو أرسل التواريخ هنا.\"\n },\n {\n  \"id\": \"cancel\",\n  \"q_en\": [\n   \"How do I cancel my membership\",\n   \"Cancellation notice period\",\n   \"Terminate my subscription\",\n   \"How do I stop my membership\",\n   \"I want to end my subscription\",\n   \"How much notice to leave\"\n  ],\n  \"q_ar\": [\n   \"كيف الغي اشتراكي\",\n   \"مدة اشعار الالغاء\",\n   \"انهاء الاشتراك\"\n  ],\n  \"a_en\": \"Cancel with 30 days written notice at reception. Memberships are not cancelled by chat message alone.\",\n  \"a_ar\": \"يتم الإلغاء بإشعار كتابي قبل 30 يوما عند الاستقبال، ولا يتم الإلغاء برسالة محادثة فقط.\"\n },\n {\n  \"id\": \"payment_methods\",\n  \"q_en\": [\n   \"How can I pay\",\n   \"Which payment methods do you accept\",\n   \"Do you take cards or cash\",\n   \"Bank transfer payment\",\n   \"Do you accept visa or mastercard\",\n   \"Can I pay by card\",\n   \"Cash accepted\"\n  ],\n  \"q_ar\": [\n   \"كيف ادفع\",\n   \"ما هي طرق الدفع\",\n   \"هل تقبلون البطاقات او الكاش\"\n  ],\n  \"a_en\": \"We accept cash, Visa/Mastercard and bank transfer at reception.\",\n  \"a_ar\": \"نقبل الدفع نقدا وببطاقات فيزا وماستركارد وبالتحويل البنكي عند الاستقبال.\"\n },\n {\n  \"id\": \"parking\",\n  \"q_en\": [\n   \"Is there parking\",\n   \"Where can I park my car\",\n   \"Free parking available\",\n   \"Where can I leave my car\",\n   \"Is parking free for members\"\n  ],\n  \"q_ar\": [\n   \"هل يوجد موقف سيارات\",\n   \"اين اوقف سيارتي\",\n   \"مواقف مجانية\"\n  ],\n  \"a_en\": \"Yes, free parking is available behind the building.\",\n  \"a_ar\": \"نعم، يوجد موقف مجاني خلف المبنى.\"\n },\n {\n  \"id\": \"lockers_towels\",\n  \"q_en\": [\n   \"Do you have lockers\",\n   \"Are towels provided\",\n   \"Showers and changing rooms\"\n  ],\n  \"q_ar\": [\n   \"هل توجد خزائن\",\n   \"هل المناشف متوفرة\",\n   \"دورات المياه والاستحمام\"\n  ],\n  \"a_en\": \"Lockers and showers are free. Towels are OMR 0.5 each; bring your own padlock.\",\n  \"a_ar\": \"الخزائن والاستحمام مجانا. المنشفة 0.5 ريال، وأحضر قفلك الخاص.\"\n },\n {\n  \"id\": \"kids\",\n  \"q_en\": [\n   \"Can my child join\",\n   \"Kids classes and age limit\",\n   \"Is there a children program\"\n  ],\n  \"q_ar\": [\n   \"هل يمكن لطفلي الانضمام\",\n   \"حصص الاطفال والحد الاعلى للعمر\",\n   \"برنامج للاطفال\"\n  ],\n  \"a_en\": \"Kids aged 8-15 can join supervised classes on Saturday and Tuesday afternoons. Under 16s need a parent to sign.\",\n  \"a_ar\": \"يمكن للأطفال من 8 إلى 15 سنة الانضمام لحصص بإشراف أيام السبت والثلاثاء عصرا. يلزم توقيع ولي الأمر لمن هم دون 16.\"\n },\n {\n  \"id\": \"womens_hours\",\n  \"q_en\": [\n   \"Do you have women only hours\",\n   \"Ladies section timing\",\n   \"Female only sessions\"\n  ],\n  \"q_ar\": [\n   \"هل توجد اوقات للنساء فقط\",\n   \"موعد قسم السيدات\",\n   \"حصص للنساء\"\n  ],\n  \"a_en\": \"Women-only hours are Sunday, Tuesday and Thursday 09:00-13:00.\",\n  \"a_ar\": \"أوقات النساء فقط: الأحد والثلاثاء والخميس من 9:00 صباحا حتى 1:00 ظهرا.\"\n },\n {\n  \"id\": \"student_discount\",\n  \"q_en\": [\n   \"Do you have student discounts\",\n   \"Any promotion or offer\",\n   \"Discount for students\",\n   \"Any offers at the moment\",\n   \"Is there a manager special or discount\",\n   \"Promo codes\"\n  ],\n  \"q_ar\": [\n   \"هل يوجد خصم للطلاب\",\n   \"عندكم عروض\",\n   \"خصم الطلبة\"\n  ],\n  \"a_en\": \"Students get 15% off monthly membership with a valid student ID.\",\n  \"a_ar\": \"للطلاب خصم 15% على الاشتراك الشهري مع إبراز بطاقة الطالب.\"\n },\n {\n  \"id\": \"ramadan\",\n  \"q_en\": [\n   \"What are the Ramadan hours\",\n   \"Opening times during Ramadan\",\n   \"Ramadan schedule\",\n   \"What are Ramadan timings\",\n   \"Ramadan opening times\"\n  ],\n  \"q_ar\": [\n   \"ما هي اوقات رمضان\",\n   \"دوام شهر رمضان\",\n   \"جدول رمضان\"\n  ],\n  \"a_en\": \"During Ramadan we open 20:00-01:00 every day (demo hours).\",\n  \"a_ar\": \"في رمضان نفتح من 8:00 مساء حتى 1:00 بعد منتصف الليل يوميا (أوقات تجريبية).\"\n },\n {\n  \"id\": \"equipment\",\n  \"q_en\": [\n   \"What equipment do you have\",\n   \"Do you have treadmills and free weights\",\n   \"Machines available\"\n  ],\n  \"q_ar\": [\n   \"ما هي الاجهزة المتوفرة\",\n   \"هل توجد اجهزة جري واوزان\",\n   \"المعدات\"\n  ],\n  \"a_en\": \"We have treadmills, bikes, cable machines, a free-weights area and a stretching zone.\",\n  \"a_ar\": \"لدينا أجهزة جري ودراجات وأجهزة كيبل ومنطقة أوزان حرة ومنطقة إطالة.\"\n },\n {\n  \"id\": \"contact\",\n  \"q_en\": [\n   \"What is your phone number\",\n   \"How can I contact you\",\n   \"Email address to reach the team\"\n  ],\n  \"q_ar\": [\n   \"ما هو رقم هاتفكم\",\n   \"كيف اتواصل معكم\",\n   \"البريد الالكتروني\"\n  ],\n  \"a_en\": \"Reach reception on WhatsApp at this number, or email hello@palmgrove.example (fictional).\",\n  \"a_ar\": \"تواصل مع الاستقبال عبر واتساب على هذا الرقم، أو البريد hello@palmgrove.example (تجريبي).\"\n },\n {\n  \"id\": \"injury_health\",\n  \"sensitive\": true,\n  \"q_en\": [\n   \"I have an injury can I train\",\n   \"Medical condition and exercise\",\n   \"Pregnant can I join classes\",\n   \"Doctor advice before joining\",\n   \"I hurt my knee can I still train\",\n   \"Sore back can I exercise\",\n   \"Recovering from surgery can I train\"\n  ],\n  \"q_ar\": [\n   \"عندي اصابة هل اقدر اتمرن\",\n   \"حالة طبية والتمرين\",\n   \"حامل هل اقدر انضم\"\n  ],\n  \"a_en\": \"Health questions need a person. I am passing this to a team member who will reply.\",\n  \"a_ar\": \"الأسئلة الصحية تحتاج إلى موظف. سأحول رسالتك إلى أحد الفريق ليرد عليك.\"\n }\n];\nconst index = buildIndex(FAQ);\nconst byId = {};\nfor (const e of FAQ) byId[e.id] = e;\nconst item = $input.first().json;\nif (item.route === 'ignored' || item.route === 'duplicate') return [{ json: item }];\nlet decision;\nif (item.route === 'nontext') {\n  decision = { language: 'en', intent: 'empty', faq_id: null, confidence: 0, escalate: false, escalate_reason: null, reply_key: 'need_text' };\n} else {\n  decision = decide(index, byId, item.text);\n}\nreturn [{ json: { ...item, ...decision, reply_text: replyText(decision, byId), decided_by: 'rules+keyword-scoring' } }];\n"
+      },
+      "id": "retrieve-rules-keyword-scoring-",
+      "name": "Retrieve (rules + keyword scoring)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: \"llama3\", stream: false, prompt: \"Pick the best FAQ id for: \" + $json.text }) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "optional-swap-in-llm-rerank-disabled-",
+      "name": "OPTIONAL swap-in - LLM rerank (DISABLED)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "disabled": true,
+      "notes": "DISABLED. Not used by any test. Example slot for a local or hosted LLM. Disabled nodes pass their input through, so the flow is unchanged."
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst item = $input.first().json;\nif (item.route === 'ignored') return [{ json: { ...item, escalate: false, response: { status: 'ignored', reason: item.reason } } }];\nif (item.route === 'duplicate') return [{ json: { ...item, escalate: false, intent: 'duplicate', response: { status: 'duplicate_ignored', wamid: item.wamid } } }];\nconst response = {\n  messaging_product: 'whatsapp',\n  recipient_type: 'individual',\n  to: item.wa_id,\n  type: 'text',\n  context: { message_id: item.wamid },\n  text: { preview_url: false, body: item.reply_text },\n  demo_meta: { note: 'demo_meta is not part of the WhatsApp API; it is here for the test table', intent: item.intent, faq_id: item.faq_id, confidence: Math.round(item.confidence * 100) / 100, language: item.language, escalated: !!item.escalate, escalate_reason: item.escalate_reason, decided_by: item.decided_by },\n};\nreturn [{ json: { ...item, response } }];\n"
+      },
+      "id": "compose-reply",
+      "name": "Compose reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "leftValue": ""
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "esc-1",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ $json.escalate }}",
+              "rightValue": ""
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "escalate-",
+      "name": "Escalate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5682/handoff",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  text: 'Handoff needed (' + $json.escalate_reason + ') from WhatsApp ' + $json.wa_id + ': ' + String($json.text || '').slice(0, 300),\n  channel: 'whatsapp', wa_id: $json.wa_id, name: $json.name, wamid: $json.wamid,\n  reason: $json.escalate_reason, language: $json.language, confidence: $json.confidence,\n  suggested_faq: $json.faq_id, received_at: $json.received_at\n}) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "post-human-handoff-webhook",
+      "name": "POST human handoff webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 500,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst composed = $('Compose reply').item.json;\nconst sd = $getWorkflowStaticData('global');\nsd.log = sd.log || [];\nlet handoffDelivered = null;\nif (composed.escalate) {\n  const h = $input.first().json;\n  handoffDelivered = !h.error && typeof h.statusCode === 'number' && h.statusCode >= 200 && h.statusCode < 300;\n}\nconst response = composed.response;\nif (response.demo_meta) response.demo_meta.handoff_delivered = handoffDelivered;\nsd.log.push({\n  ts: new Date().toISOString(), route: composed.route, wamid: composed.wamid || null, wa_id: composed.wa_id || null,\n  in_text: composed.text ? String(composed.text).slice(0, 200) : null, intent: composed.intent || composed.reason || null,\n  faq_id: composed.faq_id || null, confidence: composed.confidence || 0, language: composed.language || null,\n  escalated: !!composed.escalate, escalate_reason: composed.escalate_reason || null, handoff_delivered: handoffDelivered,\n  reply: response.text ? response.text.body.slice(0, 200) : null,\n});\nif (sd.log.length > 500) sd.log = sd.log.slice(-500);\nreturn [{ json: { response } }];\n"
+      },
+      "id": "write-log",
+      "name": "Write log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-to-whatsapp-webhook",
+      "name": "Respond to WhatsApp webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "a-log",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "log-viewer-webhook",
+      "name": "Log viewer webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        700
+      ],
+      "webhookId": "706b1068-3f7c-4606-81d5-eeec1ed1c7f8"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global'); const log = sd.log || []; return [{ json: { count: log.length, entries: log } }];"
+      },
+      "id": "read-log",
+      "name": "Read log",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-log",
+      "name": "Respond log",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "a-reset",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "test-reset-webhook",
+      "name": "Test reset webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "webhookId": "0e9e940c-8443-4d8a-896e-9d81bc24920a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global'); sd.log = []; sd.seen = {}; return [{ json: { reset: true } }];"
+      },
+      "id": "clear-state",
+      "name": "Clear state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-reset",
+      "name": "Respond reset",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Demo A: WhatsApp-shaped FAQ agent\nDeterministic keyword scoring over a 20-entry FAQ (fictional gym). No LLM runs. The grey LLM node is DISABLED and optional.\nInbound is a simulated WhatsApp Cloud API payload; the reply is returned as the outbound message JSON, nothing is sent to WhatsApp.",
+        "width": 520,
+        "height": 200
+      },
+      "id": "note-what-this-is",
+      "name": "Note - what this is",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "WhatsApp inbound webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse inbound",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse inbound": {
+      "main": [
+        [
+          {
+            "node": "Retrieve (rules + keyword scoring)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve (rules + keyword scoring)": {
+      "main": [
+        [
+          {
+            "node": "OPTIONAL swap-in - LLM rerank (DISABLED)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OPTIONAL swap-in - LLM rerank (DISABLED)": {
+      "main": [
+        [
+          {
+            "node": "Compose reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose reply": {
+      "main": [
+        [
+          {
+            "node": "Escalate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate?": {
+      "main": [
+        [
+          {
+            "node": "POST human handoff webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST human handoff webhook": {
+      "main": [
+        [
+          {
+            "node": "Write log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write log": {
+      "main": [
+        [
+          {
+            "node": "Respond to WhatsApp webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log viewer webhook": {
+      "main": [
+        [
+          {
+            "node": "Read log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read log": {
+      "main": [
+        [
+          {
+            "node": "Respond log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test reset webhook": {
+      "main": [
+        [
+          {
+            "node": "Clear state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear state": {
+      "main": [
+        [
+          {
+            "node": "Respond reset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

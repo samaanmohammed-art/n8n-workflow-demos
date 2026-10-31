@@ -1,0 +1,230 @@
+[
+ {
+  "name": "greeting_en",
+  "text": "Hi",
+  "expect": {
+   "intent": "greeting",
+   "lang": "en"
+  }
+ },
+ {
+  "name": "greeting_ar",
+  "text": "السلام عليكم",
+  "expect": {
+   "intent": "greeting",
+   "lang": "ar"
+  }
+ },
+ {
+  "name": "hours_en",
+  "text": "What time do you open on Friday?",
+  "expect": {
+   "intent": "faq",
+   "faq": "hours"
+  }
+ },
+ {
+  "name": "hours_typo",
+  "text": "your working horus",
+  "expect": {
+   "intent": "faq",
+   "faq": "hours"
+  }
+ },
+ {
+  "name": "price_monthly_en",
+  "text": "how much is a monthly membership",
+  "expect": {
+   "intent": "faq",
+   "faq": "price_monthly"
+  }
+ },
+ {
+  "name": "price_monthly_ar",
+  "text": "كم سعر الاشتراك الشهري",
+  "expect": {
+   "intent": "faq",
+   "faq": "price_monthly",
+   "lang": "ar"
+  }
+ },
+ {
+  "name": "location_ar",
+  "text": "وين موقعكم؟",
+  "expect": {
+   "intent": "faq",
+   "faq": "location",
+   "lang": "ar"
+  }
+ },
+ {
+  "name": "garbage_payload",
+  "text": null,
+  "expect": {
+   "status": "ignored"
+  }
+ },
+ {
+  "name": "trial_typo",
+  "text": "do you offer a fre triall",
+  "expect": {
+   "intent": "faq",
+   "faq": "free_trial"
+  }
+ },
+ {
+  "name": "classes_en",
+  "text": "do you have yoga classes?",
+  "expect": {
+   "intent": "faq",
+   "faq": "class_schedule"
+  }
+ },
+ {
+  "name": "pregnant_sensitive",
+  "text": "I am pregnant, can I join the classes?",
+  "expect": {
+   "intent": "faq_sensitive",
+   "faq": "injury_health",
+   "esc": "sensitive_topic"
+  }
+ },
+ {
+  "name": "cancel_en",
+  "text": "how do I cancel my membership",
+  "expect": {
+   "intent": "faq",
+   "faq": "cancel"
+  }
+ },
+ {
+  "name": "payment_ar",
+  "text": "كيف ادفع هل تقبلون البطاقات",
+  "expect": {
+   "intent": "faq",
+   "faq": "payment_methods",
+   "lang": "ar"
+  }
+ },
+ {
+  "name": "refund_scam",
+  "text": "I want a refund right now, this is a scam",
+  "expect": {
+   "intent": "sensitive",
+   "esc": "sensitive"
+  }
+ },
+ {
+  "name": "legal_ar",
+  "text": "سأرفع قضية عليكم",
+  "expect": {
+   "intent": "sensitive",
+   "esc": "sensitive",
+   "lang": "ar"
+  }
+ },
+ {
+  "name": "abusive_en",
+  "text": "you are all stupid idiots",
+  "expect": {
+   "intent": "abusive",
+   "esc": "abusive"
+  }
+ },
+ {
+  "name": "abusive_ar",
+  "text": "انت غبي",
+  "expect": {
+   "intent": "abusive",
+   "esc": "abusive",
+   "lang": "ar"
+  }
+ },
+ {
+  "name": "offtopic_football",
+  "text": "who will win the football match tonight",
+  "expect": {
+   "intent": "low_confidence",
+   "esc": "low_confidence"
+  }
+ },
+ {
+  "name": "offtopic_capital",
+  "text": "what is the capital of France",
+  "expect": {
+   "intent": "low_confidence",
+   "esc": "low_confidence"
+  }
+ },
+ {
+  "name": "empty_text",
+  "text": "   ",
+  "expect": {
+   "intent": "empty"
+  }
+ },
+ {
+  "name": "very_long",
+  "text": "How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the membership? How much is the ",
+  "expect": {
+   "intent": "too_long"
+  }
+ },
+ {
+  "name": "duplicate_delivery",
+  "text": "Is there parking for my car?",
+  "expect": {
+   "intent": "faq",
+   "faq": "parking",
+   "dup": true
+  }
+ },
+ {
+  "name": "image_message",
+  "text": null,
+  "expect": {
+   "intent": "empty",
+   "type": "image"
+  }
+ },
+ {
+  "name": "status_update",
+  "text": null,
+  "expect": {
+   "status": "ignored",
+   "type": "status"
+  }
+ },
+ {
+  "name": "human_request",
+  "text": "I want to talk to a real person",
+  "expect": {
+   "intent": "human_request",
+   "esc": "human_requested"
+  }
+ },
+ {
+  "name": "hours_plain_opening_hours",
+  "text": "what are your opening hours",
+  "expect": {
+   "intent": "faq",
+   "faq": "hours"
+  }
+ },
+ {
+  "name": "someone_is_not_a_handoff",
+  "text": "Can someone tell me your opening hours?",
+  "expect": {
+   "intent": "faq",
+   "faq": "hours"
+  }
+ },
+ {
+  "name": "off_topic_car",
+  "text": "can you fix my car",
+  "expect": {
+   "intent": "low_confidence",
+   "esc": "low_confidence"
+  }
+ }
+]

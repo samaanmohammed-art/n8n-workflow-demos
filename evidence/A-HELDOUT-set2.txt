@@ -1,0 +1,7 @@
+held-out: 34/40 passed (0 known limit(s) excluded and listed)
+  FAIL "how much do you charge each month" want price_monthly got low_confidence/price_monthly/low_confidence conf=0.46
+  FAIL "is there a cheaper rate if I pay for the whole year" want price_annual got low_confidence/price_annual/low_confidence conf=0.23
+  FAIL "12 month subscription cost" want price_annual got low_confidence/price_monthly/low_confidence conf=0.53
+  FAIL "how much is a coach for one session" want personal_trainer got low_confidence/free_trial/low_confidence conf=0.46
+  FAIL "do I need to bring my own towel" want lockers_towels got low_confidence/guest_pass/low_confidence conf=0.35
+  FAIL "my son is 12 can he join" want kids got low_confidence/kids/low_confidence conf=0.24

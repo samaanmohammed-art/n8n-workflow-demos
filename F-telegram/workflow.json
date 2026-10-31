@@ -1,0 +1,579 @@
+{
+  "id": "demoFtelegram0001",
+  "name": "Demo F - Telegram username to chat ID",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "f-telegram",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "telegram-update-webhook",
+      "name": "Telegram update webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "e973856a-ea95-4a47-8609-48e4c1288d4b"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nsd.users = sd.users || {};          // telegram user id -> record\nsd.byUsername = sd.byUsername || {}; // current username (lowercase) -> user id\nsd.oldUsernames = sd.oldUsernames || {}; // previous username -> user id (resolves with a warning)\nsd.traders = sd.traders || {};      // trader_id -> { trader_id, name, telegram_username, bound_user_id }\nsd.seenUpdates = sd.seenUpdates || {};\nsd.undelivered = sd.undelivered || [];\nsd.stats = sd.stats || {};\n\nconst body = $input.first().json.body;\nconst done = (action, extra) => [{ json: { action, send: null, ...extra } }];\nif (!body || typeof body !== 'object' || typeof body.update_id !== 'number') return done('ignored_malformed', {});\nif (sd.seenUpdates[body.update_id]) return done('duplicate_update', { update_id: body.update_id });\nsd.seenUpdates[body.update_id] = Date.now();\nconst uk = Object.keys(sd.seenUpdates);\nif (uk.length > 2000) { for (const k of uk.slice(0, uk.length - 2000)) delete sd.seenUpdates[k]; }\n\n// Bot blocked / unblocked by the user\nif (body.my_chat_member) {\n  const m = body.my_chat_member;\n  const u = sd.users[m.from && m.from.id];\n  if (!u || !m.chat || m.chat.type !== 'private' || !m.new_chat_member) return done('ignored', {});\n  u.blocked = m.new_chat_member.status === 'kicked';\n  return done(u.blocked ? 'marked_blocked' : 'marked_unblocked', { user_id: u.user_id });\n}\n\nconst msg = body.message || body.edited_message;\nif (!msg || !msg.from || !msg.chat) return done('ignored_no_message', {});\nif (msg.chat.type !== 'private') return done('ignored_not_private_chat', { chat_type: msg.chat.type });\nif (msg.from.is_bot) return done('ignored_bot_sender', {});\n\nconst uid = String(msg.from.id);\nconst uname = typeof msg.from.username === 'string' && msg.from.username ? msg.from.username.toLowerCase() : null;\nconst text = typeof msg.text === 'string' ? msg.text.trim() : '';\nconst startMatch = /^\\/start(?:@\\w+)?(?:\\s+(\\S+))?$/.exec(text);\nconst now = new Date().toISOString();\nlet user = sd.users[uid];\n\nconst claimUsername = (u, name) => {\n  if (!name) return;\n  const prevOwner = sd.byUsername[name];\n  if (prevOwner && prevOwner !== u.user_id && sd.users[prevOwner]) { sd.users[prevOwner].username = null; sd.users[prevOwner].username_lost = name; }\n  delete sd.oldUsernames[name];\n  sd.byUsername[name] = u.user_id;\n  u.username = name;\n};\nconst syncUsername = (u) => {\n  if (u.username === uname) return null;\n  const old = u.username;\n  if (old) { sd.oldUsernames[old] = u.user_id; if (sd.byUsername[old] === u.user_id) delete sd.byUsername[old]; u.username_history.push({ username: old, changed_at: now }); }\n  claimUsername(u, uname);\n  return old ? 'username_changed' : 'username_set';\n};\n\nif (!startMatch) {\n  if (!user) return done('not_registered', { send: { chat_id: msg.chat.id, text: 'Please send /start to connect this chat.' } });\n  user.last_seen = now; user.blocked = false;\n  const change = syncUsername(user);\n  return done(change || 'seen', { user_id: user.user_id, username: user.username });\n}\n\nconst payload = startMatch[1] || null;\nlet action;\nif (!user) {\n  user = { user_id: uid, chat_id: msg.chat.id, username: null, first_name: msg.from.first_name || '', registered_at: now, last_seen: now, username_history: [], blocked: false };\n  sd.users[uid] = user;\n  claimUsername(user, uname);\n  action = uname ? 'registered' : 'registered_no_username';\n} else {\n  user.last_seen = now; user.blocked = false; user.chat_id = msg.chat.id;\n  const change = syncUsername(user);\n  action = change || 'already_registered';\n}\n\n// Deep link /start <trader_id> binds the trader record to this Telegram user id (survives username changes).\nlet bound = null, bindConflict = null;\nif (payload && sd.traders[payload]) {\n  const t = sd.traders[payload];\n  if (!t.bound_user_id || t.bound_user_id === uid) { t.bound_user_id = uid; bound = t.trader_id; }\n  else bindConflict = t.trader_id;\n}\n\nlet reply;\nif (action === 'already_registered') reply = 'You are already connected. Nothing more to do.';\nelse if (!user.username) reply = 'Connected, but you have no Telegram username. Set one in Settings and send /start again so we can find you.';\nelse reply = 'Connected. You will receive your trader notifications in this chat.';\nreturn done(action, { user_id: uid, username: user.username, bound_trader: bound, bind_conflict: bindConflict, send: { chat_id: msg.chat.id, text: reply } });\n"
+      },
+      "id": "handle-update",
+      "name": "Handle update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "u-send",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "send-reply-",
+      "name": "Send reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5682/mock-telegram/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $json.send.chat_id, text: $json.send.text }) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "mock-telegram-sendmessage-reply-",
+      "name": "MOCK Telegram sendMessage (reply)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        100
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "MOCK. In production this is https://api.telegram.org/bot<TOKEN>/sendMessage with the token held in an n8n credential, never in the workflow."
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst h = $('Handle update').item.json;\nconst r = $input.first().json;\nlet sent = null;\nif (h.send) sent = !r.error && typeof r.statusCode === 'number' && r.statusCode >= 200 && r.statusCode < 300;\nreturn [{ json: { ok: true, action: h.action, user_id: h.user_id || null, username: h.username || null, bound_trader: h.bound_trader || null, bind_conflict: h.bind_conflict || null, reply_sent: sent } }];\n"
+      },
+      "id": "update-result",
+      "name": "Update result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-update",
+      "name": "Respond update",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const h = $input.first().json; return [{ json: { ok: true, action: h.action, user_id: h.user_id || null, username: h.username || null, reply_sent: null } }];"
+      },
+      "id": "update-result-nothing-to-send-",
+      "name": "Update result (nothing to send)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "f-notify",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "notify-trader-webhook",
+      "name": "Notify trader webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        600
+      ],
+      "webhookId": "a54cdbc4-e7e7-4432-85a7-aae453e9780f"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nsd.users = sd.users || {};          // telegram user id -> record\nsd.byUsername = sd.byUsername || {}; // current username (lowercase) -> user id\nsd.oldUsernames = sd.oldUsernames || {}; // previous username -> user id (resolves with a warning)\nsd.traders = sd.traders || {};      // trader_id -> { trader_id, name, telegram_username, bound_user_id }\nsd.seenUpdates = sd.seenUpdates || {};\nsd.undelivered = sd.undelivered || [];\nsd.stats = sd.stats || {};\n\nconst body = $input.first().json.body || {};\nconst fail = (code, status, message, extra) => {\n  if (code !== 'unknown_trader') sd.undelivered.push({ ts: new Date().toISOString(), trader_id: body.trader_id, status, reason: message });\n  if (sd.undelivered.length > 200) sd.undelivered = sd.undelivered.slice(-200);\n  return [{ json: { send: null, http_code: code, response: { status, message, trader_id: body.trader_id || null, delivered: false, ...extra } } }];\n};\nif (typeof body.trader_id !== 'string' || !body.trader_id) return [{ json: { send: null, http_code: 400, response: { status: 'bad_request', message: 'trader_id (string) is required', delivered: false } } }];\nconst text = typeof body.text === 'string' && body.text ? body.text.slice(0, 1000) : (typeof body.sku === 'string' && body.sku ? 'New SKU assigned to you: ' + body.sku.slice(0, 100) : null);\nif (!text) return [{ json: { send: null, http_code: 400, response: { status: 'bad_request', message: 'text or sku is required', delivered: false } } }];\nconst t = sd.traders[body.trader_id];\nif (!t) return fail(404, 'unknown_trader', 'No trader record with this id.');\n\nlet user = null, matchedBy = null, warning = null;\nif (t.bound_user_id && sd.users[t.bound_user_id]) { user = sd.users[t.bound_user_id]; matchedBy = 'bound_user_id'; }\nif (!user) {\n  const raw = String(t.telegram_username || '').trim().replace(/^https?:\\/\\/t\\.me\\//i, '').replace(/^@/, '').toLowerCase();\n  if (!raw) return fail(422, 'no_username_on_record', 'This trader has no Telegram username on record. Add one, or send them the bot link with ?start=' + t.trader_id + '.');\n  if (!/^[a-z][a-z0-9_]{4,31}$/.test(raw)) return fail(422, 'invalid_username_on_record', 'Username on record is not a valid Telegram username: ' + raw, { username: raw });\n  const id = sd.byUsername[raw] || sd.oldUsernames[raw];\n  if (!id || !sd.users[id]) return fail(409, 'needs_start', 'Message NOT sent. @' + raw + ' has not started the bot yet. Ask them to open the bot in Telegram and press Start (send /start).', { username: raw });\n  user = sd.users[id];\n  matchedBy = sd.byUsername[raw] ? 'username' : 'previous_username';\n  if (matchedBy === 'previous_username') warning = 'Record uses @' + raw + ' but this person is now @' + (user.username || 'unknown') + '. Update the trader record.';\n}\nif (user.blocked) return fail(409, 'blocked_bot', 'Message NOT sent. This user blocked the bot. Ask them to unblock it and send /start.', { chat_id: user.chat_id });\nreturn [{ json: { trader_id: t.trader_id, user_id: user.user_id, matched_by: matchedBy, warning, send: { chat_id: user.chat_id, text } } }];\n"
+      },
+      "id": "look-up-trader",
+      "name": "Look up trader",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "n-send",
+              "leftValue": "={{ $json.send }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "found-a-chat-",
+      "name": "Found a chat?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5682/mock-telegram/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ chat_id: $json.send.chat_id, text: $json.send.text }) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "mock-telegram-sendmessage-notify-",
+      "name": "MOCK Telegram sendMessage (notify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        520
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "MOCK. In production this is https://api.telegram.org/bot<TOKEN>/sendMessage with the token held in an n8n credential, never in the workflow."
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst l = $('Look up trader').item.json;\nconst r = $input.first().json;\nconst status = typeof r.statusCode === 'number' ? r.statusCode : null;\nconst tgDesc = r.body && r.body.description ? String(r.body.description).slice(0, 200) : (r.error ? String(r.error.message || r.error).slice(0, 200) : null);\nif (status !== null && status >= 200 && status < 300) {\n  return [{ json: { http_code: 200, response: { status: 'sent', delivered: true, trader_id: l.trader_id, chat_id: l.send.chat_id, matched_by: l.matched_by, warning: l.warning || null } } }];\n}\nsd.undelivered = sd.undelivered || [];\nlet st = 'send_failed', msg = 'Telegram refused the message: ' + tgDesc;\nif (status === 403) {\n  st = 'blocked_bot'; msg = 'Message NOT sent. Telegram says the user blocked the bot (' + tgDesc + '). Ask them to unblock it and send /start.';\n  if (sd.users[l.user_id]) sd.users[l.user_id].blocked = true;\n}\nsd.undelivered.push({ ts: new Date().toISOString(), trader_id: l.trader_id, status: st, reason: msg });\nreturn [{ json: { http_code: st === 'blocked_bot' ? 409 : 502, response: { status: st, delivered: false, trader_id: l.trader_id, chat_id: l.send.chat_id, message: msg } } }];\n"
+      },
+      "id": "finish-notify",
+      "name": "Finish notify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.http_code }}"
+        }
+      },
+      "id": "respond-notify",
+      "name": "Respond notify",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.http_code }}"
+        }
+      },
+      "id": "respond-notify-no-chat-",
+      "name": "Respond notify (no chat)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "f-seed",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "seed-traders-webhook",
+      "name": "Seed traders webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1000
+      ],
+      "webhookId": "d1e1b805-5942-4fff-8e55-a973ec8b95b8"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nsd.users = sd.users || {};          // telegram user id -> record\nsd.byUsername = sd.byUsername || {}; // current username (lowercase) -> user id\nsd.oldUsernames = sd.oldUsernames || {}; // previous username -> user id (resolves with a warning)\nsd.traders = sd.traders || {};      // trader_id -> { trader_id, name, telegram_username, bound_user_id }\nsd.seenUpdates = sd.seenUpdates || {};\nsd.undelivered = sd.undelivered || [];\nsd.stats = sd.stats || {};\n\nconst b = $input.first().json.body || {};\nif (!Array.isArray(b.traders)) return [{ json: { seeded: 0, error: 'traders array required' } }];\nsd.traders = {}; sd.users = {}; sd.byUsername = {}; sd.oldUsernames = {}; sd.seenUpdates = {}; sd.undelivered = [];\nfor (const t of b.traders) { if (t && typeof t.trader_id === 'string') sd.traders[t.trader_id] = { trader_id: t.trader_id, name: t.name || '', telegram_username: t.telegram_username == null ? '' : String(t.telegram_username), bound_user_id: null }; }\nreturn [{ json: { seeded: Object.keys(sd.traders).length } }];"
+      },
+      "id": "seed-traders",
+      "name": "Seed traders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-seed",
+      "name": "Respond seed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "f-state",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "state-viewer-webhook",
+      "name": "State viewer webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1200
+      ],
+      "webhookId": "17c3bf65-6ce7-4233-8097-8a108020bb65"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nsd.users = sd.users || {};          // telegram user id -> record\nsd.byUsername = sd.byUsername || {}; // current username (lowercase) -> user id\nsd.oldUsernames = sd.oldUsernames || {}; // previous username -> user id (resolves with a warning)\nsd.traders = sd.traders || {};      // trader_id -> { trader_id, name, telegram_username, bound_user_id }\nsd.seenUpdates = sd.seenUpdates || {};\nsd.undelivered = sd.undelivered || [];\nsd.stats = sd.stats || {};\n\nreturn [{ json: { users: Object.values(sd.users), user_count: Object.keys(sd.users).length, traders: Object.values(sd.traders), undelivered: sd.undelivered } }];"
+      },
+      "id": "read-state",
+      "name": "Read state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-state",
+      "name": "Respond state",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Demo F: Telegram username to chat_id\nBots cannot message a @username. The user must press Start; this workflow stores username -> chat_id (keyed on the immutable Telegram user id), then looks the trader up and sends.\nThe Telegram API is replaced by a local MOCK. No bot token exists anywhere in this demo. The traders table is a seeded stand-in for Airtable/Sheets.",
+        "width": 640,
+        "height": 180
+      },
+      "id": "note-what-this-is",
+      "name": "Note - what this is",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -140
+      ]
+    }
+  ],
+  "connections": {
+    "Telegram update webhook": {
+      "main": [
+        [
+          {
+            "node": "Handle update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handle update": {
+      "main": [
+        [
+          {
+            "node": "Send reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reply?": {
+      "main": [
+        [
+          {
+            "node": "MOCK Telegram sendMessage (reply)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update result (nothing to send)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK Telegram sendMessage (reply)": {
+      "main": [
+        [
+          {
+            "node": "Update result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update result": {
+      "main": [
+        [
+          {
+            "node": "Respond update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update result (nothing to send)": {
+      "main": [
+        [
+          {
+            "node": "Respond update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify trader webhook": {
+      "main": [
+        [
+          {
+            "node": "Look up trader",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Look up trader": {
+      "main": [
+        [
+          {
+            "node": "Found a chat?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Found a chat?": {
+      "main": [
+        [
+          {
+            "node": "MOCK Telegram sendMessage (notify)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond notify (no chat)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MOCK Telegram sendMessage (notify)": {
+      "main": [
+        [
+          {
+            "node": "Finish notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish notify": {
+      "main": [
+        [
+          {
+            "node": "Respond notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seed traders webhook": {
+      "main": [
+        [
+          {
+            "node": "Seed traders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seed traders": {
+      "main": [
+        [
+          {
+            "node": "Respond seed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State viewer webhook": {
+      "main": [
+        [
+          {
+            "node": "Read state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read state": {
+      "main": [
+        [
+          {
+            "node": "Respond state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

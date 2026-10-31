@@ -1,0 +1,38 @@
+
+Demo A - WhatsApp FAQ agent (25 messages, real n8n)
+#   CHECK                                                                                RESULT
+1   01 greeting_en                                                                       PASS
+2   02 greeting_ar                                                                       PASS
+3   03 hours_en                                                                          PASS
+4   04 hours_typo                                                                        PASS
+5   05 price_monthly_en                                                                  PASS
+6   06 price_monthly_ar                                                                  PASS
+7   07 location_ar                                                                       PASS
+8   08 garbage_payload                                                                   PASS
+9   09 trial_typo                                                                        PASS
+10  10 classes_en                                                                        PASS
+11  11 pregnant_sensitive                                                                PASS
+12  12 cancel_en                                                                         PASS
+13  13 payment_ar                                                                        PASS
+14  14 refund_scam                                                                       PASS
+15  15 legal_ar                                                                          PASS
+16  16 abusive_en                                                                        PASS
+17  17 abusive_ar                                                                        PASS
+18  18 offtopic_football                                                                 PASS
+19  19 offtopic_capital                                                                  PASS
+20  20 empty_text                                                                        PASS
+21  21 very_long                                                                         PASS
+22  22 duplicate_delivery                                                                PASS
+23  22b duplicate_delivery (same message id sent again)                                  PASS
+24  23 image_message                                                                     PASS
+25  24 status_update                                                                     PASS
+26  25 human_request                                                                     PASS
+27  26 hours_plain_opening_hours                                                         PASS
+28  27 someone_is_not_a_handoff                                                          PASS
+29  28 off_topic_car                                                                     PASS
+30  log has one entry per webhook delivery                                               PASS
+31  duplicate delivery was answered exactly once                                         PASS
+32  log escalation count equals handoff calls                                            PASS
+33  handoff outage: customer still answered, failure recorded (handoff_delivered=false)  PASS
+
+Demo A - WhatsApp FAQ agent (25 messages, real n8n): 33/33 passed

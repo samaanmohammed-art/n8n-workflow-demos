@@ -1,0 +1,163 @@
+[
+ {
+  "text": "what are your opening hours",
+  "faq": "hours"
+ },
+ {
+  "text": "opening hours?",
+  "faq": "hours"
+ },
+ {
+  "text": "Can someone tell me your opening hours?",
+  "faq": "hours"
+ },
+ {
+  "text": "what time do you close tonight",
+  "faq": "hours"
+ },
+ {
+  "text": "are you guys open on saturday",
+  "faq": "hours"
+ },
+ {
+  "text": "Is the gym open on Saturday",
+  "faq": "hours"
+ },
+ {
+  "text": "Do you have parking and what time do you open",
+  "faq": "hours",
+  "known_limit": "two questions in one message; engine answers one topic or hands over, it does not split"
+ },
+ {
+  "text": "do you have a manager discount",
+  "faq": "student_discount"
+ },
+ {
+  "text": "any offers going at the moment",
+  "faq": "student_discount"
+ },
+ {
+  "text": "How much is a day pass",
+  "faq": "free_trial"
+ },
+ {
+  "text": "can I come try it once before paying",
+  "faq": "free_trial"
+ },
+ {
+  "text": "whats the cost of joining per month",
+  "faq": "price_monthly"
+ },
+ {
+  "text": "monthly fee please",
+  "faq": "price_monthly"
+ },
+ {
+  "text": "how much is the yearly plan",
+  "faq": "price_annual"
+ },
+ {
+  "text": "where is the gym",
+  "faq": "location"
+ },
+ {
+  "text": "can you send the map pin",
+  "faq": "location"
+ },
+ {
+  "text": "where can I leave my car",
+  "faq": "parking"
+ },
+ {
+  "text": "is parking free",
+  "faq": "parking"
+ },
+ {
+  "text": "can I bring my wife as a guest",
+  "faq": "guest_pass"
+ },
+ {
+  "text": "do you have zumba classes",
+  "faq": "class_schedule"
+ },
+ {
+  "text": "what time is the yoga session",
+  "faq": "class_schedule"
+ },
+ {
+  "text": "I want a personal trainer",
+  "faq": "personal_trainer"
+ },
+ {
+  "text": "how do I stop my membership",
+  "faq": "cancel"
+ },
+ {
+  "text": "I am travelling for two months can I pause",
+  "faq": "freeze"
+ },
+ {
+  "text": "do you accept visa",
+  "faq": "payment_methods"
+ },
+ {
+  "text": "are there showers",
+  "faq": "lockers_towels"
+ },
+ {
+  "text": "is there a kids programme",
+  "faq": "kids"
+ },
+ {
+  "text": "women only timing",
+  "faq": "womens_hours"
+ },
+ {
+  "text": "do you have treadmills",
+  "faq": "equipment"
+ },
+ {
+  "text": "what is your phone number",
+  "faq": "contact"
+ },
+ {
+  "text": "I hurt my knee can I still train",
+  "faq": "injury_health"
+ },
+ {
+  "text": "what are ramadan timings",
+  "faq": "ramadan"
+ },
+ {
+  "text": "I want to speak to a human",
+  "esc": "human_requested"
+ },
+ {
+  "text": "let me talk to the manager",
+  "esc": "human_requested"
+ },
+ {
+  "text": "I want a refund",
+  "esc": "sensitive"
+ },
+ {
+  "text": "this is useless you idiot",
+  "esc": "abusive"
+ },
+ {
+  "text": "what is the capital of France",
+  "esc": "low_confidence"
+ },
+ {
+  "text": "can you fix my car",
+  "esc": "low_confidence"
+ },
+ {
+  "text": "كم ساعات الدوام",
+  "faq": "hours"
+ },
+ {
+  "text": "هل يوجد موقف سيارات",
+  "faq": "parking"
+ }
+]

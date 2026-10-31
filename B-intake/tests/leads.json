@@ -1,0 +1,598 @@
+[
+ {
+  "n": 1,
+  "lead": {
+   "name": "Bader Novak",
+   "email": "lead1@example.test",
+   "phone": "+96891000137",
+   "company": "Synthetic Co 1",
+   "message": "Synthetic enquiry number 1",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 2,
+  "lead": {
+   "name": "Chen Ibrahim",
+   "email": "lead2@example.test",
+   "phone": "+96891000274",
+   "company": "Synthetic Co 2",
+   "message": "Synthetic enquiry number 2",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 3,
+  "lead": {
+   "name": "Dina Singh",
+   "email": "lead3@example.test",
+   "phone": "+96891000411",
+   "company": "Synthetic Co 3",
+   "message": "Synthetic enquiry number 3",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 4,
+  "lead": {
+   "name": "Emre Silva",
+   "email": "lead4@example.test",
+   "phone": "+96891000548",
+   "company": "Synthetic Co 4",
+   "message": "Synthetic enquiry number 4",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 5,
+  "lead": {
+   "name": "Farah Rossi",
+   "email": "lead5@example.test",
+   "phone": "+96891000685",
+   "company": "Synthetic Co 5",
+   "message": "Synthetic enquiry number 5",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 6,
+  "lead": {
+   "name": "Gita Okafor",
+   "email": "lead6@example.test",
+   "phone": "+96891000822",
+   "company": "Synthetic Co 6",
+   "message": "Synthetic enquiry number 6",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 7,
+  "lead": {
+   "name": "Hamad Tanaka",
+   "email": "lead7@example.test",
+   "phone": "+96891000959",
+   "company": "Synthetic Co 7",
+   "message": "Synthetic enquiry number 7",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 8,
+  "lead": {
+   "name": "Ines Haddad",
+   "email": "lead8@example.test",
+   "phone": "+96891001096",
+   "company": "Synthetic Co 8",
+   "message": "Synthetic enquiry number 8",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 9,
+  "lead": {
+   "name": "Jon Novak",
+   "email": "lead9@example.test",
+   "phone": "+96891001233",
+   "company": "Synthetic Co 9",
+   "message": "Synthetic enquiry number 9",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 10,
+  "lead": {
+   "name": "Khalid Ibrahim",
+   "email": "lead10@example.test",
+   "phone": "+96891001370",
+   "company": "Synthetic Co 10",
+   "message": "Synthetic enquiry number 10",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 11,
+  "lead": {
+   "name": "Hamad Tanaka",
+   "email": "lead7@example.test",
+   "phone": "+96891000959",
+   "company": "Synthetic Co 7",
+   "message": "Synthetic enquiry number 7",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "duplicate",
+   "http": 200,
+   "dupOf": 7
+  }
+ },
+ {
+  "n": 12,
+  "lead": {
+   "name": "Farah Rossi",
+   "email": "  LEAD5@Example.TEST ",
+   "phone": "+96891000685",
+   "company": "Synthetic Co 5",
+   "message": "Synthetic enquiry number 5",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "duplicate",
+   "http": 200,
+   "dupOf": 5
+  }
+ },
+ {
+  "n": 13,
+  "lead": {
+   "name": "Flaky One",
+   "email": "flaky2a@example.test",
+   "phone": "+96891110001"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201,
+   "attempts": 3,
+   "crmCalls": 3
+  }
+ },
+ {
+  "n": 14,
+  "lead": {
+   "name": "Lina Singh",
+   "email": "lead11@example.test",
+   "phone": "+96891001507",
+   "company": "Synthetic Co 11",
+   "message": "Synthetic enquiry number 11",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 15,
+  "lead": {
+   "name": "Marco Silva",
+   "email": "lead12@example.test",
+   "phone": "+96891001644",
+   "company": "Synthetic Co 12",
+   "message": "Synthetic enquiry number 12",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 16,
+  "lead": {
+   "name": "Amal Rossi",
+   "email": "lead13@example.test",
+   "phone": "+96891001781",
+   "company": "Synthetic Co 13",
+   "message": "Synthetic enquiry number 13",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 17,
+  "lead": {
+   "name": "Bader Okafor",
+   "email": "lead14@example.test",
+   "phone": "+96891001918",
+   "company": "Synthetic Co 14",
+   "message": "Synthetic enquiry number 14",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 18,
+  "lead": {
+   "name": "Chen Tanaka",
+   "email": "lead15@example.test",
+   "phone": "+96891002055",
+   "company": "Synthetic Co 15",
+   "message": "Synthetic enquiry number 15",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 19,
+  "lead": {
+   "name": "Dina Haddad",
+   "email": "lead16@example.test",
+   "phone": "+96891002192",
+   "company": "Synthetic Co 16",
+   "message": "Synthetic enquiry number 16",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 20,
+  "lead": {
+   "name": "Emre Novak",
+   "email": "lead17@example.test",
+   "phone": "+96891002329",
+   "company": "Synthetic Co 17",
+   "message": "Synthetic enquiry number 17",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 21,
+  "lead": {
+   "name": "Farah Ibrahim",
+   "email": "lead18@example.test",
+   "phone": "+96891002466",
+   "company": "Synthetic Co 18",
+   "message": "Synthetic enquiry number 18",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 22,
+  "lead": {
+   "name": "Different Name Same Email",
+   "email": "lead9@example.test",
+   "phone": "+96891001233",
+   "company": "Synthetic Co 9",
+   "message": "Synthetic enquiry number 9",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "duplicate",
+   "http": 200,
+   "dupOf": 9
+  }
+ },
+ {
+  "n": 23,
+  "lead": {
+   "name": "No Email Person",
+   "phone": "+96891110002"
+  },
+  "expect": {
+   "status": "rejected",
+   "http": 400,
+   "field": "email"
+  }
+ },
+ {
+  "n": 24,
+  "lead": {
+   "name": "Down CRM",
+   "email": "down1@example.test",
+   "phone": "+96891110003"
+  },
+  "expect": {
+   "status": "dead_lettered",
+   "http": 202,
+   "attempts": 4,
+   "crmCalls": 4,
+   "reason": "retries_exhausted"
+  }
+ },
+ {
+  "n": 25,
+  "lead": {
+   "name": "Gita Singh",
+   "email": "lead19@example.test",
+   "phone": "+96891002603",
+   "company": "Synthetic Co 19",
+   "message": "Synthetic enquiry number 19",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 26,
+  "lead": {
+   "name": "Hamad Silva",
+   "email": "lead20@example.test",
+   "phone": "+96891002740",
+   "company": "Synthetic Co 20",
+   "message": "Synthetic enquiry number 20",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 27,
+  "lead": {
+   "name": "Ines Rossi",
+   "email": "lead21@example.test",
+   "phone": "+96891002877",
+   "company": "Synthetic Co 21",
+   "message": "Synthetic enquiry number 21",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 28,
+  "lead": {
+   "name": "Jon Okafor",
+   "email": "lead22@example.test",
+   "phone": "+96891003014",
+   "company": "Synthetic Co 22",
+   "message": "Synthetic enquiry number 22",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 29,
+  "lead": {
+   "name": "Bad Email",
+   "email": "not-an-email",
+   "phone": "+96891110004"
+  },
+  "expect": {
+   "status": "rejected",
+   "http": 400,
+   "field": "email"
+  }
+ },
+ {
+  "n": 30,
+  "lead": {
+   "name": "Bader Singh",
+   "email": "lead27@example.test",
+   "phone": "+96891003699",
+   "company": "Synthetic Co 27",
+   "message": "Synthetic enquiry number 27",
+   "source": "demo-form",
+   "idempotency_key": "same-key"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 31,
+  "lead": {
+   "name": "Chen Silva",
+   "email": "lead28@example.test",
+   "phone": "+96891003836",
+   "company": "Synthetic Co 28",
+   "message": "Synthetic enquiry number 28",
+   "source": "demo-form",
+   "idempotency_key": "same-key"
+  },
+  "expect": {
+   "status": "duplicate",
+   "http": 200,
+   "dupOf": 30
+  }
+ },
+ {
+  "n": 32,
+  "lead": {
+   "name": "Reject Me",
+   "email": "reject1@example.test",
+   "phone": "+96891110005"
+  },
+  "expect": {
+   "status": "dead_lettered",
+   "http": 202,
+   "attempts": 1,
+   "crmCalls": 1,
+   "reason": "permanent_error_422"
+  }
+ },
+ {
+  "n": 33,
+  "lead": {
+   "name": "Flaky Two",
+   "email": "flaky2b@example.test",
+   "phone": "+96891110006"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201,
+   "attempts": 3,
+   "crmCalls": 3
+  }
+ },
+ {
+  "n": 34,
+  "lead": {
+   "name": "   ",
+   "email": "blank-name@example.test"
+  },
+  "expect": {
+   "status": "rejected",
+   "http": 400,
+   "field": "name"
+  }
+ },
+ {
+  "n": 35,
+  "lead": {
+   "name": "Khalid Tanaka",
+   "email": "lead23@example.test",
+   "phone": "+96891003151",
+   "company": "Synthetic Co 23",
+   "message": "Synthetic enquiry number 23",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 36,
+  "lead": {
+   "name": "Lina Haddad",
+   "email": "lead24@example.test",
+   "phone": "+96891003288",
+   "company": "Synthetic Co 24",
+   "message": "Synthetic enquiry number 24",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 37,
+  "lead": {
+   "name": "Marco Novak",
+   "email": "lead25@example.test",
+   "phone": "+96891003425",
+   "company": "Synthetic Co 25",
+   "message": "Synthetic enquiry number 25",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "created",
+   "http": 201
+  }
+ },
+ {
+  "n": 38,
+  "lead": {
+   "name": "Marco Novak",
+   "email": "lead25@example.test",
+   "phone": "+96891003425",
+   "company": "Synthetic Co 25",
+   "message": "Synthetic enquiry number 25",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "duplicate",
+   "http": 200,
+   "dupOf": 37
+  }
+ },
+ {
+  "n": 39,
+  "lead": {
+   "name": "Bad Phone",
+   "email": "bad-phone@example.test",
+   "phone": "call me maybe"
+  },
+  "expect": {
+   "status": "rejected",
+   "http": 400,
+   "field": "phone"
+  }
+ },
+ {
+  "n": 40,
+  "lead": {
+   "name": "Bader Novak",
+   "email": "LEAD1@EXAMPLE.TEST",
+   "phone": "+96891000137",
+   "company": "Synthetic Co 1",
+   "message": "Synthetic enquiry number 1",
+   "source": "demo-form"
+  },
+  "expect": {
+   "status": "duplicate",
+   "http": 200,
+   "dupOf": 1
+  }
+ }
+]

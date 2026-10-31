@@ -1,0 +1,37 @@
+
+Demo D - workflow audit: defect present in ORIGINAL, absent in FIXED
+#   CHECK                                                                                                                                        RESULT
+1   D1-2 client_id / client_secret typed into node parameters [orig=DEFECT fixed=ok]                                                             PASS
+2   D1-3 TLS certificate validation disabled (allowUnauthorizedCerts) on the token call [orig=DEFECT fixed=ok]                                   PASS
+3   D1-4 CRM call has no retry and no timeout [orig=DEFECT fixed=ok]                                                                             PASS
+4   D1-5 JSON body built by string interpolation (quote in a name breaks / injects) [orig=DEFECT fixed=ok]                                       PASS
+5   D1-6 duplicate check is case-sensitive on raw email (no normalisation) [orig=DEFECT fixed=ok]                                                PASS
+6   D1-7 coupon pool empty -> workflow ends silently (no empty-output branch) [orig=DEFECT fixed=ok]                                             PASS
+7   D1-8 duplicate branch has no outgoing step (user gets no outcome) [orig=DEFECT fixed=ok]                                                     PASS
+8   D2-1 Wait node has empty parameters (relies on the n8n default unit) [orig=DEFECT fixed=ok]                                                  PASS
+9   D2-2 Finnhub call: no retry and no error output [orig=DEFECT fixed=ok]                                                                       PASS
+10  D2-3 Slack post: no retry and no error output [orig=DEFECT fixed=ok]                                                                         PASS
+11  D2-4 loop end has no failure summary (done branch goes to a NoOp) [orig=DEFECT fixed=ok]                                                     PASS
+12  D2-5 headline/url inserted into Slack mrkdwn without escaping [orig=DEFECT fixed=ok]                                                         PASS
+13  D3-1 API key hard-coded in a node header [orig=DEFECT fixed=ok]                                                                              PASS
+14  D3-2 "expiry" computed from SOA expire seconds (wrong data source) [orig=DEFECT fixed=ok]                                                    PASS
+15  D3-3 three nodes continue on error and nothing reports the failures [orig=DEFECT fixed=ok]                                                   PASS
+16  D3-4 "Days Left" column is written empty [orig=DEFECT fixed=ok]                                                                              PASS
+17  D3-5 only a manual trigger although the note says it checks automatically [orig=DEFECT fixed=ok]                                             PASS
+18  D3-6 Set node contains an assignment with an empty name [orig=DEFECT fixed=ok]                                                               PASS
+19  D2-5 run: original posts a raw <!channel> mention and unescaped < > into Slack text                                                          PASS
+20  D2-5 run: fixed escapes it (&lt;!channel&gt;), keeps a valid <url|text> link                                                                 PASS
+21  D2 run: fixed Format still says "No news found" for an empty result                                                                          PASS
+22  D3-2 run: original reports a date ~14 days ahead for any domain whose SOA expire is 1209600 (a common default), not the registration expiry  PASS
+23  D3-2 run: fixed reads the RDAP "expiration" event (RFC 9083 sample) -> 15-03-2031, March, daysLeft > 0                                       PASS
+24  D3-3 run: fixed turns a response without an expiration event into skip + recorded failure (no crash, no silent write)                        PASS
+25  no API-key-like literal remains in any shipped file (x-rapidapi-key value redacted / removed)                                                PASS
+26  fixed 2890: every node type + version exists in installed n8n-nodes-base                                                                     PASS
+27  fixed 2890: every connection points at an existing node                                                                                      PASS
+28  fixed 5418: every node type + version exists in installed n8n-nodes-base                                                                     PASS
+29  fixed 5418: every connection points at an existing node                                                                                      PASS
+30  fixed 13211: every node type + version exists in installed n8n-nodes-base                                                                    PASS
+31  fixed 13211: every connection points at an existing node                                                                                     PASS
+32  n8n import:workflow accepts all 3 fixed files (throwaway DB)                                                                                 PASS
+
+Demo D - workflow audit: defect present in ORIGINAL, absent in FIXED: 32/32 passed

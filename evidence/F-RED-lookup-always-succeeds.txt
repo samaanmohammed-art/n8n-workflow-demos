@@ -1,0 +1,34 @@
+
+Demo F - Telegram username to chat_id (real n8n, mock Telegram)
+#   CHECK                                                                                                         RESULT
+1   01 seed: 9 traders loaded                                                                                     PASS
+2   02 notify before the user ever started the bot -> 409 needs_start, nothing sent                               FAIL  {"status":"needs_start","message":"Nobody has started the bot yet.","trader_id":"T1","delivered":false,"username":"alice_trader"}
+3   03 Alice /start -> registered, welcome sent to her chat 1001                                                  PASS
+4   04 Bob, Gina, Dave, Frank, Nameless all /start (multi-user)                                                   PASS
+5   05 deep link "/start T6" binds trader T6 to Frank's Telegram user id                                          PASS
+6   06 user without a Telegram username: registered, told to set one (not silently stored)                        PASS
+7   07 notify T1 -> sent to chat 1001 only, text carries the SKU                                                  PASS
+8   08 notify T2 -> chat 1002 (multi-user routing is per trader, not "last/first user")                           PASS
+9   09 record written as https://t.me/Gina_Trader still resolves -> chat 1007                                     PASS
+10  10 record "@ALICE_TRADER" matches Alice case-insensitively -> chat 1001                                       PASS
+11  11 Carol never started: 409 needs_start naming @carol_fx and "/start"; NOTHING sent to anyone                 FAIL  {"status":"blocked_bot","delivered":false,"trader_id":"T3","chat_id":666,"message":"Message NOT sent. Telegram says the user blocked the bot (Forbidden: bot was blocked by the user). Ask them to unblock it and send /start."} sent=1
+12  12 trader with empty username on record -> 422 no_username_on_record                                          PASS
+13  13 invalid handle "@x" on record -> 422 invalid_username_on_record                                            PASS
+14  14 unknown trader id -> 404 unknown_trader                                                                    PASS
+15  15 request without trader_id -> 400 bad_request                                                               PASS
+16  16 duplicate /start, NEW update_id: already_registered, still ONE row per user                                PASS
+17  17 Telegram redelivers the SAME update_id: duplicate_update, no second reply                                  PASS
+18  18 /start inside a group is ignored (bots cannot DM from a group registration)                                PASS
+19  19 text from someone who never pressed Start: not registered, asked to /start                                 PASS
+20  20 junk payload ignored without error                                                                         PASS
+21  21 Bob changes his Telegram username: detected from his next message                                          PASS
+22  22 record still says bob_trader: delivery still reaches Bob (chat 1002) with a "record is stale" warning      FAIL  {"status":"sent","delivered":true,"trader_id":"T2","chat_id":1002,"matched_by":"username","warning":null}
+23  23 Frank (deep-link bound) renamed; Heidi took @frank_t: T6 still goes to FRANK (1006), not Heidi (1008)      PASS
+24  24 KNOWN LIMIT: unbound T2 + handle @bob_trader taken by Eve -> goes to Eve (1005). Fix = bind via deep link  PASS
+25  25 Telegram answers 403 (user blocked bot): 409 blocked_bot, delivered=false, reason shown                    FAIL  {"status":"blocked_bot","message":"Message NOT sent. This user blocked the bot. Ask them to unblock it and send /start.","trader_id":"T5","delivered":false,"chat_id":666}
+26  26 next notify to the blocked user short-circuits: no Telegram call, same clear status                        PASS
+27  27 my_chat_member "kicked" update marks Gina blocked -> no Telegram call, blocked_bot                         PASS
+28  28 every refused notification is listed in the undelivered log (not silent)                                   PASS
+29  29 exactly one user row per Telegram user id                                                                  PASS
+
+Demo F - Telegram username to chat_id (real n8n, mock Telegram): 25/29 passed  <-- FAILURES
