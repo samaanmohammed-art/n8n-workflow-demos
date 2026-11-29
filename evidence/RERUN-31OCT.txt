@@ -1,0 +1,171 @@
+
+Demo D - workflow audit: defect present in ORIGINAL, absent in FIXED
+#   CHECK                                                                                                                                        RESULT
+1   D1-2 client_id / client_secret typed into node parameters [orig=DEFECT fixed=ok]                                                             PASS
+2   D1-3 TLS certificate validation disabled (allowUnauthorizedCerts) on the token call [orig=DEFECT fixed=ok]                                   PASS
+3   D1-4 CRM call has no retry and no timeout [orig=DEFECT fixed=ok]                                                                             PASS
+4   D1-5 JSON body built by string interpolation (quote in a name breaks / injects) [orig=DEFECT fixed=ok]                                       PASS
+5   D1-6 duplicate check is case-sensitive on raw email (no normalisation) [orig=DEFECT fixed=ok]                                                PASS
+6   D1-7 coupon pool empty -> workflow ends silently (no empty-output branch) [orig=DEFECT fixed=ok]                                             PASS
+7   D1-8 duplicate branch has no outgoing step (user gets no outcome) [orig=DEFECT fixed=ok]                                                     PASS
+8   D2-1 Wait node has empty parameters (relies on the n8n default unit) [orig=DEFECT fixed=ok]                                                  PASS
+9   D2-2 Finnhub call: no retry and no error output [orig=DEFECT fixed=ok]                                                                       PASS
+10  D2-3 Slack post: no retry and no error output [orig=DEFECT fixed=ok]                                                                         PASS
+11  D2-4 loop end has no failure summary (done branch goes to a NoOp) [orig=DEFECT fixed=ok]                                                     PASS
+12  D2-5 headline/url inserted into Slack mrkdwn without escaping [orig=DEFECT fixed=ok]                                                         PASS
+13  D3-1 API key hard-coded in a node header [orig=DEFECT fixed=ok]                                                                              PASS
+14  D3-2 "expiry" computed from SOA expire seconds (wrong data source) [orig=DEFECT fixed=ok]                                                    PASS
+15  D3-3 three nodes continue on error and nothing reports the failures [orig=DEFECT fixed=ok]                                                   PASS
+16  D3-4 "Days Left" column is written empty [orig=DEFECT fixed=ok]                                                                              PASS
+17  D3-5 only a manual trigger although the note says it checks automatically [orig=DEFECT fixed=ok]                                             PASS
+18  D3-6 Set node contains an assignment with an empty name [orig=DEFECT fixed=ok]                                                               PASS
+19  D2-5 run: original posts a raw <!channel> mention and unescaped < > into Slack text                                                          PASS
+20  D2-5 run: fixed escapes it (&lt;!channel&gt;), keeps a valid <url|text> link                                                                 PASS
+21  D2 run: fixed Format still says "No news found" for an empty result                                                                          PASS
+22  D3-2 run: original reports a date ~14 days ahead for any domain whose SOA expire is 1209600 (a common default), not the registration expiry  PASS
+23  D3-2 run: fixed reads the RDAP "expiration" event (RFC 9083 sample) -> 15-03-2031, March, daysLeft > 0                                       PASS
+24  D3-3 run: fixed turns a response without an expiration event into skip + recorded failure (no crash, no silent write)                        PASS
+25  no API-key-like literal remains in any shipped file (x-rapidapi-key value redacted / removed)                                                PASS
+26  fixed 2890: every node type + version exists in installed n8n-nodes-base                                                                     PASS
+27  fixed 2890: every connection points at an existing node                                                                                      PASS
+28  fixed 5418: every node type + version exists in installed n8n-nodes-base                                                                     PASS
+29  fixed 5418: every connection points at an existing node                                                                                      PASS
+30  fixed 13211: every node type + version exists in installed n8n-nodes-base                                                                    PASS
+31  fixed 13211: every connection points at an existing node                                                                                     PASS
+32  n8n import:workflow accepts all 3 fixed files (throwaway DB)                                                                                 PASS
+
+Demo D - workflow audit: defect present in ORIGINAL, absent in FIXED: 32/32 passed
+
+Demo A - WhatsApp FAQ agent (25 messages, real n8n)
+#   CHECK                                                                                RESULT
+1   01 greeting_en                                                                       PASS
+2   02 greeting_ar                                                                       PASS
+3   03 hours_en                                                                          PASS
+4   04 hours_typo                                                                        PASS
+5   05 price_monthly_en                                                                  PASS
+6   06 price_monthly_ar                                                                  PASS
+7   07 location_ar                                                                       PASS
+8   08 garbage_payload                                                                   PASS
+9   09 trial_typo                                                                        PASS
+10  10 classes_en                                                                        PASS
+11  11 pregnant_sensitive                                                                PASS
+12  12 cancel_en                                                                         PASS
+13  13 payment_ar                                                                        PASS
+14  14 refund_scam                                                                       PASS
+15  15 legal_ar                                                                          PASS
+16  16 abusive_en                                                                        PASS
+17  17 abusive_ar                                                                        PASS
+18  18 offtopic_football                                                                 PASS
+19  19 offtopic_capital                                                                  PASS
+20  20 empty_text                                                                        PASS
+21  21 very_long                                                                         PASS
+22  22 duplicate_delivery                                                                PASS
+23  22b duplicate_delivery (same message id sent again)                                  PASS
+24  23 image_message                                                                     PASS
+25  24 status_update                                                                     PASS
+26  25 human_request                                                                     PASS
+27  26 hours_plain_opening_hours                                                         PASS
+28  27 someone_is_not_a_handoff                                                          PASS
+29  28 off_topic_car                                                                     PASS
+30  log has one entry per webhook delivery                                               PASS
+31  duplicate delivery was answered exactly once                                         PASS
+32  log escalation count equals handoff calls                                            PASS
+33  handoff outage: customer still answered, failure recorded (handoff_delivered=false)  PASS
+
+Demo A - WhatsApp FAQ agent (25 messages, real n8n): 33/33 passed
+
+Demo B - Intake to CRM (40 synthetic leads, real n8n, mock CRM)
+#   CHECK                                                                                RESULT
+1   01 created lead1@example.test                                                        PASS
+2   02 created lead2@example.test                                                        PASS
+3   03 created lead3@example.test                                                        PASS
+4   04 created lead4@example.test                                                        PASS
+5   05 created lead5@example.test                                                        PASS
+6   06 created lead6@example.test                                                        PASS
+7   07 created lead7@example.test                                                        PASS
+8   08 created lead8@example.test                                                        PASS
+9   09 created lead9@example.test                                                        PASS
+10  10 created lead10@example.test                                                       PASS
+11  11 duplicate of #7 lead7@example.test                                                PASS
+12  12 duplicate of #5 LEAD5@Example.TEST                                                PASS
+13  13 created flaky2a@example.test                                                      PASS
+14  14 created lead11@example.test                                                       PASS
+15  15 created lead12@example.test                                                       PASS
+16  16 created lead13@example.test                                                       PASS
+17  17 created lead14@example.test                                                       PASS
+18  18 created lead15@example.test                                                       PASS
+19  19 created lead16@example.test                                                       PASS
+20  20 created lead17@example.test                                                       PASS
+21  21 created lead18@example.test                                                       PASS
+22  22 duplicate of #9 lead9@example.test                                                PASS
+23  23 rejected (no email)                                                               PASS
+24  24 dead_lettered down1@example.test                                                  PASS
+25  25 created lead19@example.test                                                       PASS
+26  26 created lead20@example.test                                                       PASS
+27  27 created lead21@example.test                                                       PASS
+28  28 created lead22@example.test                                                       PASS
+29  29 rejected not-an-email                                                             PASS
+30  30 created lead27@example.test                                                       PASS
+31  31 duplicate of #30 lead28@example.test                                              PASS
+32  32 dead_lettered reject1@example.test                                                PASS
+33  33 created flaky2b@example.test                                                      PASS
+34  34 rejected blank-name@example.test                                                  PASS
+35  35 created lead23@example.test                                                       PASS
+36  36 created lead24@example.test                                                       PASS
+37  37 created lead25@example.test                                                       PASS
+38  38 duplicate of #37 lead25@example.test                                              PASS
+39  39 rejected bad-phone@example.test                                                   PASS
+40  40 duplicate of #1 LEAD1@EXAMPLE.TEST                                                PASS
+41  CRM holds exactly 28 records (no duplicate ever created)                             PASS
+42  CRM has no repeated email                                                            PASS
+43  dead-letter table has exactly 2 rows                                                 PASS
+44  dead-letter rows keep payload, reason, attempts                                      PASS
+45  2 failure alerts received by the alert webhook                                       PASS
+46  stats: 40 received, 28 created, 6 duplicates, 4 rejected, 2 dead-lettered            PASS
+47  alert outage: lead dead-lettered and alert_delivered=false is recorded (not silent)  PASS
+48  dead-lettered lead resubmitted: reaches the CRM again (not marked duplicate)         PASS
+49  429 from CRM is retried then created (attempts=2)                                    PASS
+50  invalid JSON body is refused with a 4xx (not a crash)                                PASS
+51  empty object rejected with field errors                                              PASS
+
+Demo B - Intake to CRM (40 synthetic leads, real n8n, mock CRM): 51/51 passed
+
+Demo F - Telegram username to chat_id (real n8n, mock Telegram)
+#   CHECK                                                                                                         RESULT
+1   01 seed: 9 traders loaded                                                                                     PASS
+2   02 notify before the user ever started the bot -> 409 needs_start, nothing sent                               PASS
+3   03 Alice /start -> registered, welcome sent to her chat 1001                                                  PASS
+4   04 Bob, Gina, Dave, Frank, Nameless all /start (multi-user)                                                   PASS
+5   05 deep link "/start T6" binds trader T6 to Frank's Telegram user id                                          PASS
+6   06 user without a Telegram username: registered, told to set one (not silently stored)                        PASS
+7   07 notify T1 -> sent to chat 1001 only, text carries the SKU                                                  PASS
+8   08 notify T2 -> chat 1002 (multi-user routing is per trader, not "last/first user")                           PASS
+9   09 record written as https://t.me/Gina_Trader still resolves -> chat 1007                                     PASS
+10  10 record "@ALICE_TRADER" matches Alice case-insensitively -> chat 1001                                       PASS
+11  11 Carol never started: 409 needs_start naming @carol_fx and "/start"; NOTHING sent to anyone                 PASS
+12  12 trader with empty username on record -> 422 no_username_on_record                                          PASS
+13  13 invalid handle "@x" on record -> 422 invalid_username_on_record                                            PASS
+14  14 unknown trader id -> 404 unknown_trader                                                                    PASS
+15  15 request without trader_id -> 400 bad_request                                                               PASS
+16  16 duplicate /start, NEW update_id: already_registered, still ONE row per user                                PASS
+17  17 Telegram redelivers the SAME update_id: duplicate_update, no second reply                                  PASS
+18  18 /start inside a group is ignored (bots cannot DM from a group registration)                                PASS
+19  19 text from someone who never pressed Start: not registered, asked to /start                                 PASS
+20  20 junk payload ignored without error                                                                         PASS
+21  21 Bob changes his Telegram username: detected from his next message                                          PASS
+22  22 record still says bob_trader: delivery still reaches Bob (chat 1002) with a "record is stale" warning      PASS
+23  23 Frank (deep-link bound) renamed; Heidi took @frank_t: T6 still goes to FRANK (1006), not Heidi (1008)      PASS
+24  24 KNOWN LIMIT: unbound T2 + handle @bob_trader taken by Eve -> goes to Eve (1005). Fix = bind via deep link  PASS
+25  25 Telegram answers 403 (user blocked bot): 409 blocked_bot, delivered=false, reason shown                    PASS
+26  26 next notify to the blocked user short-circuits: no Telegram call, same clear status                        PASS
+27  27 my_chat_member "kicked" update marks Gina blocked -> no Telegram call, blocked_bot                         PASS
+28  28 every refused notification is listed in the undelivered log (not silent)                                   PASS
+29  29 exactly one user row per Telegram user id                                                                  PASS
+
+Demo F - Telegram username to chat_id (real n8n, mock Telegram): 29/29 passed
+
+===== SUMMARY =====
+D audit         32/32  PASS
+A FAQ agent     33/33  PASS
+B intake        51/51  PASS
+F telegram      29/29  PASS

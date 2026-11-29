@@ -1,0 +1,64 @@
+
+Demo G - Gumroad ping to Airtable (synthetic pings, real n8n, mock Airtable + mock alert)
+#   CHECK                                                                                                                                           RESULT
+1   happy path: ping acknowledged 200 accepted                                                                                                      PASS
+2   happy path: exactly one row written                                                                                                             PASS
+3   happy path: all 8 fields correct (email lower-cased, amount 19.99, currency USD, status Paid)                                                   PASS
+4   happy path: no fields outside the 8 agreed columns                                                                                              PASS
+5   happy path: Airtable calls were lookup GET then create (upsert), with a bearer token                                                            FAIL  ["POST:200"]
+6   happy path: no alert sent                                                                                                                       PASS
+7   cents 1005 -> Amount 10.05                                                                                                                      PASS
+8   cents 5 -> Amount 0.05                                                                                                                          PASS
+9   cents 100 -> Amount 1                                                                                                                           PASS
+10  cents 0 -> Amount 0                                                                                                                             PASS
+11  cents 29 -> Amount 0.29                                                                                                                         PASS
+12  cents 123456789 -> Amount 1234567.89                                                                                                            PASS
+13  currency eur, price 500 -> Amount 5 and Currency EUR (Gumroad says price is always USD cents; see README)                                       PASS
+14  replay x3 of one sale: still exactly one row                                                                                                    FAIL  rows=3
+15  replay x3: Airtable saw exactly one create                                                                                                      FAIL  creates=3
+16  replay x3: stats count 2 duplicates for this sale                                                                                               FAIL  {"received":11,"done":11,"created":11,"refunded_updates":0,"duplicates":0,"rejected":0,"ignored":0,"dead_lettered":0}
+17  refund of a known sale: acknowledged                                                                                                            PASS
+18  refund of a known sale: same row now Refunded, amount untouched, one row                                                                        PASS
+19  refund of a known sale: exactly one PATCH, no new create                                                                                        PASS
+20  refund replayed: no second PATCH, still one row                                                                                                 PASS
+21  refund for a sale not in the table: row created as Refunded                                                                                     PASS
+22  refund before sale: late sale ping does not create a second row                                                                                 FAIL  rows=2
+23  refund before sale: status stays Refunded (sale ping does not flip it back to Paid)                                                             PASS
+24  sale ping that already says refunded=true: created as Refunded                                                                                  PASS
+25  refund PATCH answered 503 once: retried, row ends Refunded, no dead-letter                                                                      PASS
+26  Airtable 429 then success: row written once                                                                                                     PASS
+27  Airtable 429: calls were GET 429, GET 200, upsert PATCH 200                                                                                     FAIL  POST429,POST200
+28  Airtable 429: waited before retrying (backoff, not a hot loop)                                                                                  PASS
+29  Airtable 503, 503, 500 then success: written once, backoff grows                                                                                FAIL  calls=POST503,POST503,POST500,POST200 gaps=283/544/1037
+30  transient failures that recover: nothing dead-lettered, no alert                                                                                PASS
+31  Airtable down: Gumroad still gets its 2xx fast (under 1.5 s; Gumroad allows 5 s)                                                                PASS
+32  Airtable down: dead-letter row kept with payload, reason, attempts                                                                              PASS
+33  Airtable down: exactly 4 attempts were made                                                                                                     PASS
+34  Airtable down: one alert received, naming the sale and the reason                                                                               PASS
+35  Airtable down: alert delivery recorded true on the dead-letter row                                                                              PASS
+36  Airtable down: no row exists (nothing half-written)                                                                                             PASS
+37  alert endpoint down too: still dead-lettered and alert_delivered=false is recorded (not silent)                                                 PASS
+38  after recovery: replaying the dead-lettered ping writes the row                                                                                 PASS
+39  permanent 422 from Airtable: not retried (1 call), dead-lettered as permanent_error_422                                                         PASS
+40  permanent 422: alert sent                                                                                                                       PASS
+41  bad input (no sale_id): 400 naming sale_id, 1 alert, Airtable untouched                                                                         PASS
+42  bad input (sale_id missing entirely): 400 naming sale_id, 1 alert, Airtable untouched                                                           PASS
+43  bad input (bad email (no @)): 400 naming email, 1 alert, Airtable untouched                                                                     PASS
+44  bad input (bad email (no TLD)): 400 naming email, 1 alert, Airtable untouched                                                                   PASS
+45  bad input (email missing): 400 naming email, 1 alert, Airtable untouched                                                                        PASS
+46  bad input (price not a number): 400 naming price, 1 alert, Airtable untouched                                                                   PASS
+47  bad input (price with decimals (Gumroad sends whole cents)): 400 naming price, 1 alert, Airtable untouched                                      PASS
+48  bad input (sale_id with a quote (formula injection attempt)): 400 naming sale_id, 1 alert, Airtable untouched                                   PASS
+49  bad input (unparseable sale_timestamp): 400 naming sale_timestamp, 1 alert, Airtable untouched                                                  PASS
+50  bad input (empty body): 4xx, 1 alert, Airtable untouched                                                                                        PASS
+51  stats count the 10 rejected pings                                                                                                               PASS
+52  test ping (test=true): 200 ignored, nothing written, no alert                                                                                   PASS
+53  resource_name=dispute: 200 ignored (not handled), nothing written                                                                               PASS
+54  extra Gumroad fields (variants, custom_fields, affiliate, license_key) are accepted and do not leak into the row                                PASS
+55  a JSON body (not Gumroad format) also works and writes the row                                                                                  PASS
+56  3 identical pings at the same instant: exactly one row (Airtable lookup race)                                                                   FAIL  rows=3
+57  no Sale ID appears twice in the whole table                                                                                                     FAIL  rows=25 unique=20
+58  no Airtable call ever went out without the bearer token                                                                                         PASS
+59  every Airtable write used only the 8 agreed field names (mock answers 422 UNKNOWN_FIELD_NAME on any other; only the one queued 422 is allowed)  PASS
+
+Demo G - Gumroad ping to Airtable (synthetic pings, real n8n, mock Airtable + mock alert): 50/59 passed  <-- FAILURES

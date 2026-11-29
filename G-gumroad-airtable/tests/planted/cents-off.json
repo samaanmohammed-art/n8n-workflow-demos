@@ -1,0 +1,878 @@
+{
+  "id": "demoGgumroad000001",
+  "name": "Demo G gumroad (PLANTED cents-off)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "g-ping",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "gumroad-ping-webhook",
+      "name": "Gumroad ping webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "be6cfa23-9aaf-49a6-80a9-9456d2181cb1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nsd.dead = sd.dead || [];\nsd.stats = sd.stats || { received: 0, done: 0, created: 0, refunded_updates: 0, duplicates: 0, rejected: 0, ignored: 0, dead_lettered: 0 };\nsd.stats.received++;\nconst req = $input.first().json;\nconst body = req.body;\nconst str = (v) => (typeof v === 'string' ? v.trim() : (typeof v === 'number' ? String(v) : ''));\nconst done = (route, http_code, response, extra = {}) => {\n  if (route !== 'process') { sd.stats.done++; if (route === 'reject') sd.stats.rejected++; if (route === 'ignore') sd.stats.ignored++; }\n  return [{ json: { route, http_code, response, ...extra } }];\n};\nif (!body || typeof body !== 'object' || Array.isArray(body)) return done('reject', 400, { status: 'rejected', errors: [{ field: 'body', problem: 'form fields or JSON object required' }] }, { alert_text: 'Gumroad ping REJECTED: body missing or not parseable', errors: [{ field: 'body' }] });\n// Gumroad: test pings and test events carry test=true. They reuse a real sale_id, so writing them would block the real sale. Acknowledge and skip.\nif (str(body.test).toLowerCase() === 'true') return done('ignore', 200, { status: 'ignored', reason: 'test ping' });\nconst resourceRaw = str(body.resource_name).toLowerCase();\nconst refundedFlag = str(body.refunded).toLowerCase() === 'true';\nconst resource = resourceRaw || (refundedFlag ? 'refund' : 'sale');\nif (resource !== 'sale' && resource !== 'refund') return done('ignore', 200, { status: 'ignored', reason: 'resource_name ' + resource.slice(0, 40) + ' is not handled' });\nconst errors = [];\nconst saleId = str(body.sale_id);\nif (!saleId) errors.push({ field: 'sale_id', problem: 'required' });\nelse if (!/^[A-Za-z0-9_=.\\-]{1,64}$/.test(saleId)) errors.push({ field: 'sale_id', problem: 'only letters, digits, _ = . - and at most 64 characters' });\nconst email = str(body.email).toLowerCase();\nif (!email) errors.push({ field: 'email', problem: 'required' });\nelse if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email)) errors.push({ field: 'email', problem: 'not a valid email address' });\nconst priceRaw = str(body.price);\nif (!/^[0-9]{1,9}$/.test(priceRaw)) errors.push({ field: 'price', problem: 'required, whole number of cents' });\nlet saleDate = null;\nif (str(body.sale_timestamp)) {\n  const t = Date.parse(str(body.sale_timestamp));\n  if (Number.isNaN(t)) errors.push({ field: 'sale_timestamp', problem: 'not a parseable date' }); else saleDate = new Date(t).toISOString();\n}\nif (errors.length) {\n  return done('reject', 400, { status: 'rejected', errors }, { alert_text: 'Gumroad ping REJECTED (' + errors.map((e) => e.field).join(', ') + '); sale_id=' + (saleId || '(none)').slice(0, 40), errors });\n}\n// cents -> decimal, integer maths first so 1005 is 10.05 and 5 is 0.05\nconst amount = parseInt(priceRaw, 10)   // PLANTED DEFECT: cents written as if they were dollars;\nconst kind = (resource === 'refund' || refundedFlag) ? 'refund' : 'sale';\nconst status = kind === 'refund' ? 'Refunded' : 'Paid';\nconst fields = { 'Email': email, 'Sale date': saleDate || new Date().toISOString(), 'Amount': amount, 'Currency': str(body.currency).toUpperCase().slice(0, 8), 'Sale ID': saleId, 'Status': status };\nif (str(body.product_id)) fields['Product ID'] = str(body.product_id).slice(0, 80);\nif (str(body.product_name)) fields['Product name'] = str(body.product_name).slice(0, 200);\nif (!fields.Currency) delete fields.Currency;\n// Step plan: look the sale up first, then create or update. \nconst step = 'lookup';\nreturn done('process', 200, { status: 'accepted', sale_id: saleId, kind }, { job: { saleId, kind, fields, step, attempt: 0, max_attempts: 4, base_delay_s: 0.25, rec_id: null, attempts_total: 0, raw: { sale_id: saleId, email, price: priceRaw, resource_name: resource, product_id: str(body.product_id), product_name: str(body.product_name), currency: str(body.currency), sale_timestamp: str(body.sale_timestamp), refunded: refundedFlag } } });\n"
+      },
+      "id": "validate",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.http_code }}"
+        }
+      },
+      "id": "acknowledge",
+      "name": "Acknowledge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "route-process",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "process",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "process"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "route-reject",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "route",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst j = $input.first().json.job;\nconst job = { ...j, attempt: (j.attempt || 0) + 1, attempts_total: (j.attempts_total || 0) + 1 };\nlet method = 'GET', url, body = null;\nif (job.step === 'lookup') {\n  url = 'http://127.0.0.1:5685/v0/appMOCKBASE000001/Sales?maxRecords=2&filterByFormula=' + encodeURIComponent(\"{Sale ID}='\" + job.saleId + \"'\");\n} else if (job.step === 'create') {\n  // Create = upsert merged on Sale ID, so two copies of one ping arriving at the same moment still end as one row.\n  method = 'PATCH'; url = 'http://127.0.0.1:5685/v0/appMOCKBASE000001/Sales'; body = { performUpsert: { fieldsToMergeOn: ['Sale ID'] }, records: [{ fields: job.fields }], typecast: true };\n} else {\n  method = 'PATCH'; url = 'http://127.0.0.1:5685/v0/appMOCKBASE000001/Sales'; body = { records: [{ id: job.rec_id, fields: { Status: 'Refunded' } }] };\n}\nreturn [{ json: { job, req: { method, url, body } } }];\n"
+      },
+      "id": "prepare-attempt",
+      "name": "Prepare attempt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "is-get",
+              "leftValue": "={{ $json.req.method }}",
+              "rightValue": "GET",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "is-lookup-",
+      "name": "Is lookup?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.req.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer patMOCK_NOT_A_REAL_KEY"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "airtable-lookup-get-",
+      "name": "Airtable lookup (GET)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        60
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "={{ $json.req.method }}",
+        "url": "={{ $json.req.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer patMOCK_NOT_A_REAL_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.req.body) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "airtable-write-post-patch-",
+      "name": "Airtable write (POST/PATCH)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst prev = $('Prepare attempt').item.json;\nconst job = prev.job;\nconst res = $input.first().json;\nconst status = typeof res.statusCode === 'number' ? res.statusCode : null;\nconst base = { job, last_status: status, last_error: res.error ? String(res.error.message || res.error).slice(0, 200) : (status >= 400 && res.body && res.body.error ? JSON.stringify(res.body.error).slice(0, 200) : null) };\nif (status === 200) return [{ json: { ...base, decision: 'success', airtable: res.body } }];\nconst retryable = status === null || status === 429 || status >= 500;\nif (retryable && job.attempt < job.max_attempts) return [{ json: { ...base, decision: 'retry', delay_s: job.base_delay_s * Math.pow(2, job.attempt - 1) } }];\nreturn [{ json: { ...base, decision: 'dead', reason: retryable ? 'retries_exhausted' : 'permanent_error_' + status } }];\n"
+      },
+      "id": "classify-result",
+      "name": "Classify result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rule-success",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "success",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "success"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rule-retry",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "retry",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "retry"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "rule-dead",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "dead",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "dead"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "success-retry-dead-",
+      "name": "Success / retry / dead?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1680,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// A call succeeded. Decide whether another Airtable call is needed or the ping is finished.\nconst sd = $getWorkflowStaticData('global');\nconst r = $input.first().json;\nconst job = { ...r.job, attempt: 0 };\nconst recs = (r.airtable && Array.isArray(r.airtable.records)) ? r.airtable.records : [];\nconst finish = (outcome, stat) => { sd.stats[stat] = (sd.stats[stat] || 0) + 1; sd.stats.done = (sd.stats.done || 0) + 1; return [{ json: { more: false, outcome, sale_id: job.saleId, attempts: job.attempts_total } }]; };\nif (job.step === 'lookup') {\n  const hit = recs[0];\n  if (!hit) return [{ json: { more: true, job: { ...job, step: 'create' } } }];\n  if (job.kind === 'sale') return finish('duplicate_sale_ignored', 'duplicates');\n  if (hit.fields && hit.fields.Status === 'Refunded') return finish('duplicate_refund_ignored', 'duplicates');\n  return [{ json: { more: true, job: { ...job, step: 'update', rec_id: hit.id } } }];\n}\nif (job.step === 'create') return finish('created', 'created');\nreturn finish('refund_applied', 'refunded_updates');\n"
+      },
+      "id": "advance",
+      "name": "Advance",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "more",
+              "leftValue": "={{ $json.more }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "more-calls-needed-",
+      "name": "More calls needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.delay_s }}",
+        "unit": "seconds"
+      },
+      "id": "backoff-wait",
+      "name": "Backoff wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json; return [{ json: { job: r.job } }];"
+      },
+      "id": "retry-carrier",
+      "name": "Retry carrier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst r = $input.first().json;\nsd.dead = sd.dead || [];\nconst entry = { id: 'dl-' + (sd.dead.length + 1), ts: new Date().toISOString(), sale_id: r.job.saleId, kind: r.job.kind, step: r.job.step, reason: r.reason, attempts: r.job.attempt, last_status: r.last_status, last_error: r.last_error, payload: r.job.raw, alert_delivered: null };\nsd.dead.push(entry);\nsd.stats.dead_lettered = (sd.stats.dead_lettered || 0) + 1;\nreturn [{ json: { ...entry, dead_id: entry.id } }];\n"
+      },
+      "id": "dead-letter",
+      "name": "Dead-letter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5682/alert",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  text: 'Gumroad sale NOT written to Airtable: sale ' + $json.sale_id + ' (' + $json.reason + ') after ' + $json.attempts + ' attempt(s), step ' + $json.step + '. Dead-letter id ' + $json.dead_id,\n  kind: 'dead_letter', dead_letter_id: $json.dead_id, sale_id: $json.sale_id, reason: $json.reason, attempts: $json.attempts, last_status: $json.last_status\n}) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "post-dead-letter-alert",
+      "name": "POST dead-letter alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        460
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst sd = $getWorkflowStaticData('global');\nconst d = $('Dead-letter').item.json;\nconst a = $input.first().json;\nconst delivered = !a.error && typeof a.statusCode === 'number' && a.statusCode >= 200 && a.statusCode < 300;\nconst entry = (sd.dead || []).find((e) => e.id === d.dead_id);\nif (entry) entry.alert_delivered = delivered;\nsd.stats.done = (sd.stats.done || 0) + 1;\nreturn [{ json: { dead_id: d.dead_id, alert_delivered: delivered } }];\n"
+      },
+      "id": "finish-dead-letter",
+      "name": "Finish dead-letter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5682/alert",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $('Validate').item.json.alert_text, kind: 'rejected_ping', errors: $('Validate').item.json.errors }) }}",
+        "options": {
+          "timeout": 3000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "post-rejected-ping-alert",
+      "name": "POST rejected-ping alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// stats.done was already counted at validation; nothing else to record for a rejected ping.\nreturn [{ json: { alerted: true } }];\n"
+      },
+      "id": "finish-rejected",
+      "name": "Finish rejected",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "g-state",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "state-viewer-webhook",
+      "name": "State viewer webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        900
+      ],
+      "webhookId": "3f3da05e-d46c-4588-88c7-baacdbb95731"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global'); return [{ json: { stats: sd.stats || {}, dead_letter: sd.dead || [] } }];"
+      },
+      "id": "read-state",
+      "name": "Read state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-state",
+      "name": "Respond state",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "g-reset",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "test-reset-webhook",
+      "name": "Test reset webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1100
+      ],
+      "webhookId": "9691c304-7388-4373-82e6-5e26aba4bc3a"
+    },
+    {
+      "parameters": {
+        "jsCode": "const sd = $getWorkflowStaticData('global'); sd.dead = []; sd.stats = { received: 0, done: 0, created: 0, refunded_updates: 0, duplicates: 0, rejected: 0, ignored: 0, dead_lettered: 0 }; return [{ json: { reset: true } }];"
+      },
+      "id": "clear-state",
+      "name": "Clear state",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-reset",
+      "name": "Respond reset",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        1100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Demo G: Gumroad ping to Airtable\nAcknowledge Gumroad first (it allows 5 s), then validate, look the Sale ID up in Airtable, create the row or apply a refund, retry 429/5xx with backoff, dead-letter + alert when Airtable stays down.\nAirtable and the alert target are local mocks. Backoff here is 0.25 s base so tests run fast. The dead-letter list lives in n8n workflow static data.",
+        "width": 560,
+        "height": 200
+      },
+      "id": "note-what-this-is",
+      "name": "Note - what this is",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        20
+      ]
+    }
+  ],
+  "connections": {
+    "Gumroad ping webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acknowledge": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Prepare attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST rejected-ping alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST rejected-ping alert": {
+      "main": [
+        [
+          {
+            "node": "Finish rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare attempt": {
+      "main": [
+        [
+          {
+            "node": "Is lookup?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is lookup?": {
+      "main": [
+        [
+          {
+            "node": "Airtable lookup (GET)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Airtable write (POST/PATCH)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable lookup (GET)": {
+      "main": [
+        [
+          {
+            "node": "Classify result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Airtable write (POST/PATCH)": {
+      "main": [
+        [
+          {
+            "node": "Classify result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify result": {
+      "main": [
+        [
+          {
+            "node": "Success / retry / dead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Success / retry / dead?": {
+      "main": [
+        [
+          {
+            "node": "Advance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Backoff wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dead-letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advance": {
+      "main": [
+        [
+          {
+            "node": "More calls needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "More calls needed?": {
+      "main": [
+        [
+          {
+            "node": "Prepare attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backoff wait": {
+      "main": [
+        [
+          {
+            "node": "Retry carrier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry carrier": {
+      "main": [
+        [
+          {
+            "node": "Prepare attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dead-letter": {
+      "main": [
+        [
+          {
+            "node": "POST dead-letter alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST dead-letter alert": {
+      "main": [
+        [
+          {
+            "node": "Finish dead-letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State viewer webhook": {
+      "main": [
+        [
+          {
+            "node": "Read state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read state": {
+      "main": [
+        [
+          {
+            "node": "Respond state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test reset webhook": {
+      "main": [
+        [
+          {
+            "node": "Clear state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clear state": {
+      "main": [
+        [
+          {
+            "node": "Respond reset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

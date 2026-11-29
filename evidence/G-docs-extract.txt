@@ -1,0 +1,56 @@
+Source: https://gumroad.com/ping, read 23 Nov 2026. The page is rendered client-side; WebFetch returned only the title, so the text below was extracted from the page's own JS bundle (https://assets.gumroad.com/vite/assets/Ping-81MqOECZ.js, named in https://assets.gumroad.com/vite/.vite/manifest.json). Text only, markup removed. https://gumroad.com/api was read the same way (Api-U91571w1.js).
+
+PARAMETER TABLE (name: description)
+  sale_id: The id of the sale
+  sale_timestamp: The timestamp of the sale
+  order_number: Numeric version of sale_id
+  seller_id: -
+  product_id: -
+  product_permalink: -
+  short_product_id: Unique identifier for the product
+  product_name: -
+  email: The email of the buyer
+  url_params: {'source_url' : 'https%3A%2F%2Fgumroad.com%2Fwidgets', 'campaignid' : 'c123', 'userid' : '456', 'version' : '1.4.5'}
+  full_name: If present, the name of the buyer
+  purchaser_id: The id of the purchaser's Gumroad account, if the purchaser has one
+  subscription_id: The id of the subscription, if the purchase is part of a subscription
+  ip_country: If present, the country of the buyer's IP address
+  price: The price paid, in USD cents
+  currency: The currency the product is listed in. Price and the other amount fields are always USD cents, whatever this value is
+  recurrence: If present, the recurrence of the payment option chosen by the buyer such as 'monthly', 'yearly', etc
+  variants: If present, a dictionary 
+  offer_code: If present
+  test: true if you bought your own product, or for a test ping or test event
+  custom_fields: If present, a dictionary 
+  shipping_information: If present, a dictionary
+  is_recurring_charge: If relevant, a boolean
+  is_preorder_authorization: If relevant, a boolean
+  license_key: If licenses are enabled for the product
+  quantity: -
+  shipping_rate: The shipping paid, in USD cents, if the product is a physical product
+  affiliate: If present, the affiliate's email address
+  affiliate_credit_amount_cents: If present, the amount paid to the affiliate in USD cents
+  is_gift_receiver_purchase: true if a gift, false otherwise
+  gifter_email: Email address of gifter
+  gift_price: The price paid by the gifter, in USD cents
+  refunded: true if this sale has been refunded, false otherwise
+  discover_fee_charged: true if this sale was subject to Gumroad Discover fees, false otherwise
+  can_contact: -
+  referrer: -
+  gumroad_fee: Gumroad's fee, in USD cents
+  card: Payment instrument details
+  resource_name: What the ping is about. 
+  retry_count: Only present on a retried delivery: 1, 2 or 3
+
+PROSE CHECKS (verbatim sentence found in the bundle?)
+  FOUND: The payload is x-www-form-urlencoded. Return any 2xx status to acknowledge it; nothing in your response body is read.
+  FOUND: Delivery is at least once. The same ping can arrive more than once, so deduplicate.
+  FOUND: Ordering is not guaranteed. A refund ping can reach you before the sale ping it refers to.
+  FOUND: A failed delivery is retried after 1 minute, 3 minutes, 10 minutes and 1 hour, then stops. Only 499, 500, 502, 503 and 504 are retried. Any other non-2xx response is not, and neither is a connection error or a timeout.
+  FOUND: Your endpoint has 5 seconds to respond. Acknowledge first and do your work afterwards.
+  FOUND: Deliveries can be dropped once the retries run out
+  FOUND: Signing is off by default.
+  Also on the page (JSX-split, read by eye): Deduplicate on sale_id together with resource_name, not on sale_id alone. A refund carries the same sale_id as the sale it reverses.
+  api page: resource subscription resource_name, e.g. "sale", "refund", "dispute"
+
+NOT stated on either page (marked U in the README): format of sale_timestamp; whether a refund ping's price equals the sale price; any value of refunded other than true/false.
