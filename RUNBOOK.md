@@ -2,11 +2,12 @@ Date: 29 Oct 2026 | Status: CURRENT | Owner: Claude | Trust: V (every command be
 
 # Runbook: start n8n locally and run the four demo test suites
 
-All commands run from `docs/lanes/agency/demos/`. Nothing leaves the machine: n8n listens on `127.0.0.1:5679`, the mocks on `127.0.0.1:5681` and `5682`, telemetry and version checks are off. The only network use is `npm install` of n8n itself (and, once, the public template API for Demo D, already done).
+All commands run from the root folder of this repository. Nothing leaves the machine: n8n listens on `127.0.0.1:5679`, the mocks on `127.0.0.1:5681` and `5682`, telemetry and version checks are off. The only network use is `npm install` of n8n itself (and, once, the public template API for Demo D, already done).
 
 ## 1. Install the isolated n8n runtime (once, about 10-30 minutes on a slow link)
 
 ```
+mkdir .runtime
 cd .runtime
 npm install n8n
 npm install-scripts approve sqlite3 isolated-vm
